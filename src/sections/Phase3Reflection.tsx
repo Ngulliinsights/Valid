@@ -1,3 +1,4 @@
+import SafetyNudge from '../components/SafetyNudge'
 import { useState, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import ValidLogo from '../components/ValidLogo'
@@ -170,6 +171,7 @@ function CriterionCard({ criterion, value, onChange, index }: CriterionCardProps
             } as React.CSSProperties
           }
         />
+        <SafetyNudge text={value} variant="dark" />
 
         {/* Word counter — only visible when text is present */}
         <AnimatePresence>
@@ -205,7 +207,7 @@ interface CompletionIndicatorProps {
 function CompletionIndicator({ filled, total }: CompletionIndicatorProps) {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex gap-1.5" role="progressbar" aria-valuenow={filled} aria-valuemax={total}>
+      <div className="flex gap-1.5" role="progressbar" aria-label="Reflection fields completed" aria-valuemin={0} aria-valuenow={filled} aria-valuemax={total}>
         {Array.from({ length: total }).map((_, i) => (
           <motion.div
             key={i}
@@ -282,9 +284,9 @@ export default function Phase3Reflection({
             className="space-y-4"
           >
             <span className="label-text text-ember">PHASE 03 · REFLECTIVE INTEGRATION</span>
-            <h2 className="font-cormorant font-semibold text-parchment text-3xl md:text-4xl leading-tight">
+            <h1 className="font-cormorant font-semibold text-parchment text-3xl md:text-4xl leading-tight">
               Articulate your clinical reasoning.
-            </h2>
+            </h1>
             <p className="font-dm text-sm text-drift leading-relaxed max-w-xl">
               Review your instinctive response against four clinical criteria. This structured
               self-confrontation is the mechanism that converts pattern recognition into durable

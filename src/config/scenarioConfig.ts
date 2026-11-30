@@ -1,3 +1,7 @@
+import type { ResponseType } from '../types/response'
+
+export type { ResponseType }
+
 export type VerticalKey = 'anxiety' | 'depression' | 'altered-perception'
 export type ComplexityLevel = 'Basic' | 'Intermediate' | 'Advanced' | 'Master'
 
@@ -74,12 +78,6 @@ export function buildSessionSummary(
     : `${config.label} · all complexity levels.`
 }
 
-export type ResponseType =
-  | 'invalidating-antagonising'
-  | 'invalidating-enabling'
-  | 'partial'
-  | 'validating'
-
 export interface ResponseTier {
   label:        string
   sublabel:     string
@@ -101,13 +99,6 @@ export interface ScenarioData {
     tier3: ResponseTier
   }
   reflectionQuestion: string
-}
-
-export const RESPONSE_TIER_MAP: Record<ResponseType, keyof ScenarioData['responses']> = {
-  'invalidating-antagonising': 'tier1',
-  'invalidating-enabling':     'tier2',
-  partial:                     'tier3',
-  validating:                  'tier3',
 }
 
 export const VERTICAL_LABELS: Record<string, string> = {

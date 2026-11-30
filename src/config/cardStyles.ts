@@ -1,14 +1,25 @@
 // ---------------------------------------------------------------------------
-// Card styles, tier metadata, and shared constants
+// Card styles for the Professional edition's three-tier scenario data.
+//
+// Scenario data is authored as tier1 / tier2 / tier3 = the response spectrum
+// in ascending order. Each tier is bound to exactly one ResponseType here —
+// this is the ONLY place that binding lives (it used to be duplicated and
+// wrong: tier2 was labelled "Enabling" while its text was Partial, and tier3
+// was labelled "Partial" while its text was Validating).
 // ---------------------------------------------------------------------------
+
+import { RESPONSE_META } from '../types/response'
+import type { ResponseType } from '../types/response'
+
+export type { ResponseType }
 
 export type TierKey = 'tier1' | 'tier2' | 'tier3'
 
-export type ResponseType =
-  | 'invalidating-antagonising'
-  | 'invalidating-enabling'
-  | 'partial'
-  | 'validating'
+export const TIER_RESPONSE_TYPE: Record<TierKey, ResponseType> = {
+  tier1: 'invalidating-antagonising',
+  tier2: 'partial',
+  tier3: 'validating',
+}
 
 export interface TierStyle {
   /** CSS colour token for accent lines, text, and pip fills */
@@ -27,52 +38,46 @@ export interface TierStyle {
   responseType: ResponseType
 }
 
+function styleFor(tier: TierKey): TierStyle {
+  const responseType = TIER_RESPONSE_TYPE[tier]
+  const meta = RESPONSE_META[responseType]
+  return {
+    accentColor: meta.accent,
+    bgTint: meta.bgTint,
+    tagBg: meta.tagBg,
+    effectiveness: meta.effectiveness,
+    label: meta.label,
+    sublabel: meta.label,
+    responseType,
+  }
+}
+
 export const TIER_STYLES: Record<TierKey, TierStyle> = {
-  tier1: {
-    accentColor: '#C45050',
-    bgTint: 'rgba(196,80,80,0.07)',
-    tagBg: 'rgba(196,80,80,0.12)',
-    effectiveness: 'COUNTERPRODUCTIVE',
-    label: 'Invalidating',
-    sublabel: 'Invalidating · Antagonising',
-    responseType: 'invalidating-antagonising',
-  },
-  tier2: {
-    accentColor: '#DD6B20',
-    bgTint: 'rgba(221,107,32,0.06)',
-    tagBg: 'rgba(221,107,32,0.12)',
-    effectiveness: 'COUNTERPRODUCTIVE',
-    label: 'Invalidating — Enabling',
-    sublabel: 'Invalidating · Enabling',
-    responseType: 'invalidating-enabling',
-  },
-  tier3: {
-    accentColor: '#C4882A',
-    bgTint: 'rgba(196,136,42,0.06)',
-    tagBg: 'rgba(196,136,42,0.12)',
-    effectiveness: 'PARTIAL — NOT ENOUGH',
-    label: 'Partial validation',
-    sublabel: 'Partial Validation',
-    responseType: 'partial',
-  },
+  tier1: styleFor('tier1'),
+  tier2: styleFor('tier2'),
+  tier3: styleFor('tier3'),
 }
 
 /** Ordered tier array — used wherever tier iteration is needed */
 export const TIERS: TierKey[] = ['tier1', 'tier2', 'tier3']
 
-/** Contextual note shown beneath the instinct quote once a tier is selected */
+/**
+ * Note shown under the player's Phase 01 instinct once they have chosen a
+ * card. Written about the card that was CHOSEN, and invites comparison with
+ * the instinct above it.
+ */
 export const INSTINCT_NOTES: Record<TierKey, string> = {
   tier1:
-    'Your instinct moved toward antagonism and confrontation. Notice the distance between that impulse and the validating response — closing that gap is precisely what this practice builds.',
+    'You chose the confronting response. Set it beside your own instinct above — the distance between the two is exactly what this practice closes.',
   tier2:
-    'Your instinct moved toward agreement with the distorted perception. The validating response acknowledges the emotional experience while declining to endorse the belief.',
+    'You chose the partial response. It acknowledges the feeling but moves to fixing before safety is established. Notice whether your own instinct did the same.',
   tier3:
-    'Your instinct reached for validation or agreement. When it is validating, you are on the right path. When it is agreement with distortion, safety must be reestablished.',
+    'You chose the validating response. It stays with the emotional experience without endorsing the distortion. Compare how far your instinct travelled to get here.',
 }
 
-/** Number of rarity pips per tier */
+/** Number of rarity pips per tier (1 → 3, ascending with helpfulness) */
 export const TIER_PIP_COUNT: Record<TierKey, 1 | 2 | 3> = {
   tier1: 1,
-  tier2: 1,
-  tier3: 2,
+  tier2: 2,
+  tier3: 3,
 }

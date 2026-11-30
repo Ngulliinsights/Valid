@@ -2,11 +2,16 @@ import { motion } from 'framer-motion'
 import ValidLogo from '../components/ValidLogo'
 import { blurIn } from '../lib/motion'
 import { EchoField, ThresholdPattern } from '../components/patterns'
+import { SCENARIOS } from '../data/scenarios'
 import cardImage from '../../images/Clinical scenario card on textured surface.webp'
 
 interface LandingSectionProps {
   onBegin: () => void
+  onChangeEdition?: () => void
 }
+
+const SCENARIO_COUNT = Object.values(SCENARIOS).reduce((n, c) => n + Object.keys(c).length, 0)
+const FEATURED = SCENARIOS.depression.intermediate
 
 const HERO_LINE1 = ['The', 'practiced']
 const HERO_LINE2 = ['response']
@@ -21,12 +26,12 @@ const emberStyle: React.CSSProperties = {
 }
 
 const STATS = [
-  { value: '60+',   label: 'CLINICAL SCENARIOS' },
+  { value: String(SCENARIO_COUNT), label: 'SCENARIOS IN THIS BUILD' },
   { value: '3',     label: 'PHASE METHODOLOGY' },
-  { value: 'CE',    label: 'CREDIT ELIGIBLE' },
+  { value: 'CE',    label: 'ACCREDITATION PENDING' },
 ]
 
-export default function LandingSection({ onBegin }: LandingSectionProps) {
+export default function LandingSection({ onBegin, onChangeEdition }: LandingSectionProps) {
   return (
     <section className="relative min-h-[100dvh] min-h-screen flex flex-col justify-center rule-matrix-bg overflow-hidden grain-overlay">
       <EchoField />
@@ -40,8 +45,17 @@ export default function LandingSection({ onBegin }: LandingSectionProps) {
           transition={{ delay: 1.6, duration: 0.5 }}
           className="hidden md:flex flex-col items-end gap-1 pt-1"
         >
-          <span className="label-text text-drift/50">SCENARIO 07</span>
-          <span className="label-text text-ember/70">SUICIDAL IDEATION</span>
+          <span className="label-text text-drift/50">SCENARIO {FEATURED.scenarioNumber}</span>
+          <span className="label-text text-ember/70">{FEATURED.category}</span>
+          {onChangeEdition && (
+            <button
+              type="button"
+              onClick={onChangeEdition}
+              className="label-text text-drift/60 hover:text-parchment mt-3 transition-colors"
+            >
+              ← ALL EDITIONS
+            </button>
+          )}
         </motion.div>
       </div>
 
@@ -152,7 +166,7 @@ export default function LandingSection({ onBegin }: LandingSectionProps) {
             </button>
 
             <p className="font-dm text-xs text-drift/50 uppercase tracking-[0.12em]">
-              SCENARIO 07 · SUICIDAL IDEATION · INTERMEDIATE · 35 MIN
+              SCENARIO {FEATURED.scenarioNumber} · {FEATURED.category} · {FEATURED.complexity} · 35 MIN
             </p>
           </motion.div>
 

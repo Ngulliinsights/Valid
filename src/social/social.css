@@ -1,0 +1,74 @@
+/* Real Talk — a deliberately different visual language from the Professional edition.
+   Warm paper, ink outlines, hard shadows, speech bubbles, tilted playing cards. */
+.rt {
+  --paper: #F3EAD7; --paper-2: #E8DCC0; --cream: #FFF9EB; --ink: #1E1A17;
+  --tomato: #E5532D; --tomato-d: #B8381A; --sun: #F4B73F; --sky: #4C7FB8; --violet: #7A5FB0; --sage: #6FA877;
+  --sun-t: #F8D689; --tomato-t: #F4A58B; --sky-t: #A9C5E6; --violet-t: #C4B3E6; --sage-t: #B4D8B6;
+  --ink-2: rgba(30,26,23,.74); --ink-3: rgba(30,26,23,.7);
+  min-height: 100vh; color: var(--ink); background-color: var(--paper);
+  background-image: radial-gradient(rgba(30,26,23,.13) 1.1px, transparent 1.3px);
+  background-size: 22px 22px;
+  font-family: 'Bricolage Grotesque Variable', 'Trebuchet MS', system-ui, sans-serif;
+  font-size: 16px; line-height: 1.5;
+}
+.rt *::selection { background: var(--sun); color: var(--ink); }
+.rt-display { font-family: 'Fraunces Variable', Georgia, serif; font-variation-settings: 'SOFT' 100, 'WONK' 1; font-weight: 700; letter-spacing: -0.015em; line-height: 1.08; }
+.rt-hand { font-family: 'Caveat', 'Segoe Print', cursive; font-weight: 700; }
+.rt-ink { color: var(--ink); } .rt-sub { color: var(--ink-2); } .rt-faint { color: var(--ink-3); }
+.rt-accent { color: var(--tomato-d); }
+.rt-label { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.rt-mark { background: linear-gradient(transparent 58%, var(--sun) 58%, var(--sun) 92%, transparent 92%); padding: 0 .12em; }
+
+.rt-card { background: var(--cream); border: 2.5px solid var(--ink); border-radius: 22px; box-shadow: 5px 5px 0 var(--ink); }
+.rt-card-flat { background: var(--paper-2); border: 2.5px dashed rgba(30,26,23,.45); border-radius: 22px; }
+.rt-tilt-l { transform: rotate(-1.3deg); } .rt-tilt-r { transform: rotate(1.1deg); }
+@media (max-width: 640px) { .rt-tilt-l, .rt-tilt-r { transform: none; } }
+
+.rt-btn { font: 800 14px/1 'Bricolage Grotesque Variable', sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  padding: 14px 22px; border: 2.5px solid var(--ink); border-radius: 999px; background: var(--tomato-d); color: var(--cream);
+  box-shadow: 4px 4px 0 var(--ink); cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.rt-btn:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 6px 6px 0 var(--ink); }
+.rt-btn:active:not(:disabled) { transform: translate(3px,3px); box-shadow: 1px 1px 0 var(--ink); }
+.rt-btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: 2px 2px 0 var(--ink); }
+.rt-btn-ghost { background: var(--cream); color: var(--ink); }
+
+.rt-chip { font: 700 13px/1 'Bricolage Grotesque Variable', sans-serif; padding: 9px 14px; border: 2px solid var(--ink); border-radius: 999px;
+  background: var(--cream); color: var(--ink); cursor: pointer; transition: transform .1s, background .1s; }
+.rt-chip:hover { transform: translateY(-1px); }
+.rt-chip[aria-pressed="true"] { background: var(--chip, var(--sun)); box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px,-1px); }
+
+.rt-input { width: 100%; background: var(--cream); border: 2.5px solid var(--ink); border-radius: 16px; padding: 12px 16px; color: var(--ink); font: inherit; }
+.rt-input::placeholder { color: var(--ink-3); }
+.rt-input:focus { outline: none; box-shadow: 4px 4px 0 var(--violet); }
+.rt a:focus-visible, .rt button:focus-visible, .rt input:focus-visible, .rt textarea:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
+.rt input[type="checkbox"] { accent-color: var(--tomato); width: 18px; height: 18px; }
+.rt-link { background: none; border: 0; padding: 0; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer; color: inherit; }
+
+/* Speech bubble scenario */
+.rt-bubble { position: relative; border: 2.5px solid var(--ink); border-radius: 28px 28px 28px 6px; padding: 26px 28px; box-shadow: 6px 6px 0 var(--ink); background: var(--bubble, var(--sun-t)); }
+.rt-bubble::before { content: '“'; position: absolute; top: -26px; left: 18px; font: 700 90px/1 'Fraunces Variable', serif; color: var(--ink); }
+.rt-bubble::after { content: ''; position: absolute; left: 34px; bottom: -14px; width: 24px; height: 24px; background: var(--bubble, var(--sun-t));
+  border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); transform: rotate(45deg) skew(8deg, 8deg); border-bottom-right-radius: 6px; }
+.rt-bubble p { position: relative; z-index: 1; font-family: 'Fraunces Variable', Georgia, serif; font-variation-settings: 'SOFT' 100, 'WONK' 0; font-weight: 500; font-size: 20px; line-height: 1.5; }
+
+/* Playing-card responses */
+.rt-play { background: var(--cream); border: 2.5px solid var(--ink); border-radius: 20px; box-shadow: 5px 5px 0 var(--ink); overflow: hidden; }
+.rt-play-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 2.5px solid var(--ink); background: var(--tone, var(--paper-2)); }
+.rt-play-body { padding: 16px 18px 18px; }
+.rt-play blockquote { font-family: 'Fraunces Variable', Georgia, serif; font-variation-settings: 'SOFT' 100; font-weight: 500; font-size: 18px; line-height: 1.5; }
+
+/* Pop-in, respecting reduced motion */
+@keyframes rt-pop { from { opacity: 0; translate: 0 12px; scale: .98; } to { opacity: 1; translate: 0 0; scale: 1; } }
+.rt-pop { animation: rt-pop .35s cubic-bezier(.2,.8,.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .rt-pop { animation: none; } .rt-btn, .rt-chip { transition: none; } }
+
+.rt-stepper { display: flex; align-items: center; gap: 6px; }
+.rt-step { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--ink); display: grid; place-items: center; font: 800 12px/1 sans-serif; background: var(--cream); }
+.rt-step[data-on="true"] { background: var(--sun); box-shadow: 2px 2px 0 var(--ink); }
+.rt-step[data-done="true"] { background: var(--ink); color: var(--cream); }
+.rt-bar { width: 18px; height: 2.5px; background: var(--ink); }
+.rt-modal-scrim { background: rgba(30,26,23,.55); }
+.rt-quote { font-family: 'Fraunces Variable', Georgia, serif; font-variation-settings: 'SOFT' 100, 'WONK' 0; font-weight: 500; }
+
+.rt-sticky { background: var(--sun-t); border: 2.5px solid var(--ink); border-radius: 6px 6px 22px 6px; box-shadow: 5px 5px 0 var(--ink); padding: 20px 24px; transform: rotate(-1deg); max-width: 560px; }
+.rt-strike { text-decoration: line-through; text-decoration-color: var(--tomato); text-decoration-thickness: 3px; }

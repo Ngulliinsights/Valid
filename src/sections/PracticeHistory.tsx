@@ -198,9 +198,9 @@ export default function PracticeHistory({ onReturn }: PracticeHistoryProps) {
                 transition={fadeUpTransition(0.3)}
                 className="bg-ground/90 border border-drift/35 p-6 space-y-4 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
               >
-                <h3 className="font-medium text-parchment uppercase tracking-wide text-sm">
+                <h2 className="font-medium text-parchment uppercase tracking-wide text-sm">
                   Response Pattern
-                </h3>
+                </h2>
                 <div className="space-y-3">
                   {responseRows.map(({ label, count, barClass, textClass }) => {
                     const pct =
@@ -235,10 +235,10 @@ export default function PracticeHistory({ onReturn }: PracticeHistoryProps) {
                 transition={fadeUpTransition(0.4)}
                 className="space-y-4"
               >
-                <h3 className="font-medium text-parchment uppercase tracking-wide text-sm">
+                <h2 className="font-medium text-parchment uppercase tracking-wide text-sm">
                   Practice Log
-                </h3>
-                <div className="space-y-3 max-h-96 overflow-y-auto">
+                </h2>
+                <div className="space-y-3 max-h-96 overflow-y-auto" tabIndex={0} role="region" aria-label="Practice entries">
                   {history
                     .slice()
                     .reverse()

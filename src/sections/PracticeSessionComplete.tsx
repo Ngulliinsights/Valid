@@ -1,21 +1,19 @@
-import { useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import ValidLogo from '../components/ValidLogo'
 import { fadeUp, fadeUpTransition } from '../lib/motion'
-import type { ScenarioData, ResponseTier } from '../App'
+import type { ScenarioData } from '../App'
 import type { PracticeEntry } from '../types/practice'
 import type { AnalysisResult } from '../lib/responseAnalysis'
+import { RESPONSE_META } from '../types/response'
+import type { ResponseType } from '../types/response'
 import { savePracticeEntry } from '../lib/practiceJournal'
+import PilotFeedback from '../pilot/PilotFeedback'
+import { recordEvent } from '../pilot/events'
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-
-type ResponseType =
-  | 'invalidating-antagonising'
-  | 'invalidating-enabling'
-  | 'partial'
-  | 'validating'
 
 interface PracticeSessionCompleteProps {
   scenario: ScenarioData
@@ -24,7 +22,6 @@ interface PracticeSessionCompleteProps {
   instinctiveResponse: string
   instinctAnalysis?: AnalysisResult | null
   responseType: ResponseType
-  selectedResponseTier: ResponseTier
   reflections?: Record<string, string> | null
   onPlayAnother: () => void
   onReviewHistory: () => void
@@ -155,13 +152,21 @@ export default function PracticeSessionComplete({
   instinctiveResponse,
   instinctAnalysis,
   responseType,
-  selectedResponseTier,
   reflections,
   onPlayAnother,
   onReviewHistory,
   onReturnToHome,
 }: PracticeSessionCompleteProps) {
   const [saved, setSaved] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [checks, setChecks] = useState<string[]>([])
+  const [checkSent, setCheckSent] = useState(false)
+  const logged = useRef(false)
+  useEffect(() => {
+    if (logged.current) return
+    logged.current = true
+    recordEvent('professional', 'session', { scenario: scenario.scenarioNumber, category: scenario.category, instinctRead: instinctAnalysis?.primaryType ?? '', phase2Pick: responseType })
+  }, [scenario, instinctAnalysis, responseType])
 
   // Entry is built inside the handler — not during render — so Date.now() and
   // Math.random() are evaluated at click time, which is the correct moment.
@@ -188,8 +193,9 @@ export default function PracticeSessionComplete({
       reflections: reflections ?? undefined,
       completedAt: now,
     }
-    savePracticeEntry(entry)
-    setSaved(true)
+    const ok = savePracticeEntry(entry)
+    setSaved(ok)
+    setSaveFailed(!ok)
   }, [
     characterId,
     characterName,
@@ -256,11 +262,13 @@ export default function PracticeSessionComplete({
             >
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <span className="label-text text-drift/60">YOUR INSTINCTIVE RESPONSE</span>
-                <span
-                  className={`label-text px-2 py-1 text-xs uppercase tracking-wide rounded-md ${BADGE_CLASSES[responseType]}`}
-                >
-                  {RESPONSE_TYPE_LABELS[responseType]}
-                </span>
+                {instinctAnalysis && (
+                  <span
+                    className={`label-text px-2 py-1 text-xs uppercase tracking-wide rounded-md ${BADGE_CLASSES[instinctAnalysis.primaryType]}`}
+                  >
+                    Reads as · {RESPONSE_TYPE_LABELS[instinctAnalysis.primaryType]}
+                  </span>
+                )}
               </div>
               <p className="text-parchment/90 leading-relaxed italic">{instinctiveResponse}</p>
             </motion.div>
@@ -275,14 +283,14 @@ export default function PracticeSessionComplete({
             >
               <span className="label-text text-tide">VALIDATING RESPONSE</span>
               <p className="text-parchment/90 leading-relaxed italic">
-                {selectedResponseTier.text}
+                {scenario.responses.tier3.text}
               </p>
               <div className="pt-3 border-t border-tide/20 space-y-2">
                 <p className="text-xs uppercase tracking-wide text-tide/70 font-medium">
-                  {selectedResponseTier.mechanism}
+                  {scenario.responses.tier3.mechanism}
                 </p>
                 <p className="text-xs text-drift/60 leading-relaxed">
-                  {selectedResponseTier.clinicalNote}
+                  {scenario.responses.tier3.clinicalNote}
                 </p>
               </div>
             </motion.div>
@@ -296,11 +304,34 @@ export default function PracticeSessionComplete({
             transition={fadeUpTransition(0.4)}
             className="bg-amber-950/15 border border-amber-900/45 p-6 space-y-3 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
           >
-            <h3 className="font-medium text-parchment uppercase tracking-wide text-sm">
+            <h2 className="font-medium text-parchment uppercase tracking-wide text-sm">
               What the validating response does differently
-            </h3>
-            <ContrastText type={responseType} />
+            </h2>
+            <ContrastText type={instinctAnalysis?.primaryType ?? responseType} />
+            <p className="text-xs text-drift/70 leading-relaxed pt-2 border-t border-drift/15">
+              {responseType === 'validating'
+                ? 'In Phase 02 you identified the validating response as the one that would help most.'
+                : `In Phase 02 you chose the “${RESPONSE_META[responseType].label}” response. The validating response above is the one that meets the feeling without fixing or endorsing it.`}
+            </p>
           </motion.div>
+
+          {/* Clinician self-check: the instinct, scored by the person who wrote it */}
+          <motion.div variants={fadeUp} initial="hidden" animate="visible" transition={fadeUpTransition(0.55)} className="rounded-xl border border-drift/25 p-5 bg-[#23211E]">
+            <fieldset>
+              <legend className="font-cormorant text-xl text-parchment mb-1">Score your own instinct</legend>
+              <p className="font-dm text-xs text-drift/70 mb-3">Which of these did your Phase 01 response include? The pattern hint above is automatic; this is your judgement.</p>
+              {[['emotion', 'Named the patient’s emotional experience'], ['validate', 'Communicated that it makes sense'], ['nofix', 'Held off on fixing, advising or reassuring'], ['curious', 'Stayed curious or present'], ['norescue', 'Left the patient in charge of their own choices']].map(([k, label]) => (
+                <label key={k} className="flex items-start gap-3 font-dm text-sm text-parchment/90 mb-2 cursor-pointer">
+                  <input type="checkbox" className="mt-1" checked={checks.includes(k)} disabled={checkSent} onChange={(e) => setChecks(e.target.checked ? [...checks, k] : checks.filter((x) => x !== k))} />
+                  <span>{label}</span>
+                </label>
+              ))}
+              <button type="button" disabled={checkSent} onClick={() => { recordEvent('professional', 'session', { kind: 'selfcheck', scenario: scenario.scenarioNumber, selfScore: checks.length, items: checks.join('|') }); setCheckSent(true) }}
+                className="mt-2 font-dm text-xs uppercase tracking-[0.14em] border border-tide text-tide px-4 py-2 disabled:opacity-50">{checkSent ? `✓ Recorded: ${checks.length} / 5` : `Record my score (${checks.length} / 5)`}</button>
+            </fieldset>
+          </motion.div>
+
+          <PilotFeedback edition="professional" context={{ scenario: scenario.scenarioNumber }} variant="dark" />
 
           {/* Actions */}
           <motion.div
@@ -319,6 +350,11 @@ export default function PracticeSessionComplete({
             >
               {saved ? '✓ Saved to Journal' : 'Save to Practice Journal'}
             </button>
+            {saveFailed && (
+              <p role="alert" className="text-xs text-red-300/80 self-center">
+                Couldn’t save — browser storage is unavailable or full.
+              </p>
+            )}
 
             <button
               onClick={onReviewHistory}

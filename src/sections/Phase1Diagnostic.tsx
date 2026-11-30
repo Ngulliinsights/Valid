@@ -1,3 +1,4 @@
+import SafetyNudge from '../components/SafetyNudge'
 import { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import ValidLogo from '../components/ValidLogo'
@@ -147,6 +148,7 @@ export default function Phase1Diagnostic({
 
   return (
     <section className="min-h-screen bg-ground relative overflow-hidden grain-overlay">
+      <h1 className="sr-only">Phase 01 — Your instinctive response</h1>
       <ClinicalSignalPattern />
       {/* Top bar */}
       <div className="relative z-[10] p-6 md:p-10 flex items-center justify-between">
@@ -336,6 +338,7 @@ export default function Phase1Diagnostic({
                   </div>
                 )}
               </div>
+              <SafetyNudge text={instinctText} variant="dark" />
             </div>
 
             {/* Clinical reminder */}

@@ -94,7 +94,7 @@ function VerticalDropdown({
   const listboxId = `${triggerId}-listbox`
 
   return (
-    <div ref={dropdownRef} className="relative" role="combobox" aria-owns={listboxId}>
+    <div ref={dropdownRef} className="relative">
       {/* Trigger */}
       <button
         id={triggerId}
@@ -129,7 +129,7 @@ function VerticalDropdown({
         {isOpen && (
           <motion.div
             id={listboxId}
-            role="listbox"
+            role="group"
             aria-labelledby={labelId}
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -151,7 +151,7 @@ function VerticalDropdown({
             </div>
 
             {/* Options */}
-            <div role="group" className="max-h-64 overflow-y-auto">
+            <div role={filtered.length > 0 ? 'listbox' : undefined} aria-labelledby={labelId} className="max-h-64 overflow-y-auto">
               {filtered.length > 0 ? (
                 filtered.map((vertical) => {
                   const isSelected = selected === vertical.key
@@ -321,9 +321,9 @@ export default function ScenarioSelection({ onBegin, onReturnToHome }: ScenarioS
             <div className="w-6 h-px bg-ember" aria-hidden="true" />
             <span className="label-text text-ember">PHASE 00 · SESSION SETUP</span>
           </div>
-          <h2 className="font-cormorant font-medium text-parchment mb-4 leading-tight scenario-selection-header-title">
+          <h1 className="font-cormorant font-medium text-parchment mb-4 leading-tight scenario-selection-header-title">
             What do you want to practise?
-          </h2>
+          </h1>
           <p className="font-dm text-sm text-drift leading-relaxed max-w-lg">
             Target the clinical register where your instinct is weakest, or let the system
             draw from the full scenario pool. Deliberate practice only produces durable change

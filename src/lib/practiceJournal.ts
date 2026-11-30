@@ -1,4 +1,5 @@
 import type { PracticeEntry, PracticePattern } from '../types/practice'
+import { getItem, removeItem, setItem } from './storage'
 
 const STORAGE_KEY = 'valid_practice_journal'
 
@@ -16,15 +17,25 @@ const CE_HOURS_BY_COMPLEXITY: Record<string, number> = {
 // Persistence helpers
 // ---------------------------------------------------------------------------
 
-export function savePracticeEntry(entry: PracticeEntry): void {
+/** localStorage can throw (private mode, quota). Never let that crash the UI. */
+function safeWrite(entries: PracticeEntry[]): boolean {
+  try {
+    return setItem(STORAGE_KEY, JSON.stringify(entries))
+  } catch {
+    return false
+  }
+}
+
+/** @returns true if the entry was persisted */
+export function savePracticeEntry(entry: PracticeEntry): boolean {
   const entries = getPracticeHistory()
   entries.push(entry)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+  return safeWrite(entries)
 }
 
 export function getPracticeHistory(): PracticeEntry[] {
   try {
-    const data = localStorage.getItem(STORAGE_KEY)
+    const data = getItem(STORAGE_KEY)
     return data ? (JSON.parse(data) as PracticeEntry[]) : []
   } catch {
     return []
@@ -36,12 +47,15 @@ export function getRecentEntries(n: number): PracticeEntry[] {
 }
 
 export function deleteEntry(id: string): void {
-  const entries = getPracticeHistory().filter((e) => e.id !== id)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+  safeWrite(getPracticeHistory().filter((e) => e.id !== id))
 }
 
 export function clearHistory(): void {
-  localStorage.removeItem(STORAGE_KEY)
+  try {
+    removeItem(STORAGE_KEY)
+  } catch {
+    /* storage unavailable — nothing to clear */
+  }
 }
 
 // ---------------------------------------------------------------------------

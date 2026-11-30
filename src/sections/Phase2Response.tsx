@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, memo } from 'react'
+import { useState, useCallback, memo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import ValidLogo from '../components/ValidLogo'
 import PhaseIndicator from '../components/PhaseIndicator'
@@ -651,10 +651,8 @@ function BlindSelectionStage({
   instinctAnalysis?: InstinctAnalysis
   onSelect: (tier: TierKey) => void
 }) {
-  const shuffledTiers = useMemo(() => {
-    const tierList = [...TIERS]
-    return fisherYatesShuffle(tierList)
-  }, [scenario])
+  // Lazy initial state: shuffled once per mount (each scenario mounts a fresh stage)
+  const [shuffledTiers] = useState(() => fisherYatesShuffle(TIERS))
 
   return (
     <motion.div
@@ -672,17 +670,15 @@ function BlindSelectionStage({
         className="mb-12"
       >
         <span className="label-text text-ember block mb-4">PHASE 02 · STRATEGIC CHOICE</span>
-        <h2 className="font-cormorant font-medium text-parchment text-3xl md:text-4xl mb-3 leading-tight">
-          Which response feels most validating?
-        </h2>
+        <h1 className="font-cormorant font-medium text-parchment text-3xl md:text-4xl mb-3 leading-tight">
+          Which response would help most?
+        </h1>
         <p className="font-dm text-sm text-drift max-w-xl leading-relaxed">
-          Read each response carefully. Trust your clinical instinct. Select the one you would use
-          in this moment.
+          Read each response carefully. Trust your clinical instinct and choose the one you
+          believe would help most in this moment.
         </p>
         <p className="font-dm text-xs text-drift/50 max-w-xl leading-relaxed">
-          In this exercise, the first card is usually invalidating and shuts down the feeling, the
-          second card partially acknowledges the anxiety while still fixing it, and the third card
-          aims to fully validate the emotion and create safety.
+          Cards are shuffled every time, and their labels stay hidden until you choose.
         </p>
       </motion.div>
 
@@ -750,9 +746,9 @@ function RevealAnalysisStage({
         className="mb-12"
       >
         <span className="label-text text-ember block mb-4">PHASE 02 · CLINICAL ANALYSIS</span>
-        <h2 className="font-cormorant font-medium text-parchment text-3xl md:text-4xl mb-3 leading-tight">
+        <h1 className="font-cormorant font-medium text-parchment text-3xl md:text-4xl mb-3 leading-tight">
           Your selection & why it matters.
-        </h2>
+        </h1>
         <p className="font-dm text-sm text-drift max-w-xl leading-relaxed">
           Here&rsquo;s the mechanism behind your choice and what makes it effective — or where we
           need to refine.

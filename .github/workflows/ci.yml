@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx eslint src
+      - run: npx vitest run
+      - run: npm run build
+  e2e:
+    # Real-browser accessibility + flow suites. Non-blocking until it has run green once in your CI environment.
+    needs: check
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx vite preview --port 4173 --strictPort &
+      - run: npx wait-on http://localhost:4173 || sleep 5
+      - run: npm run e2e
