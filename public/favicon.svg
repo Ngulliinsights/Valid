@@ -1,13 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="534 122.5 489 489">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200">
   <style>
     .ink { fill: #1A1814 }
-    @media (prefers-color-scheme: dark) { .ink { fill: #E8E0D0 } }
+    @media (prefers-color-scheme: dark) { .ink { fill: #F2EDDF } }
   </style>
-  <!-- Crescents: the right one mirrors the left -->
-  <path id="c" class="ink" d="M662 185C673 183 679 193 672 201C635 243 611 303 611 367C611 431 635 491 672 533C679 541 673 550 662 549C655 548 648 544 640 538C580 496 542 433 542 367C542 301 580 238 640 196C648 190 655 186 662 185Z"/>
-  <use href="#c" class="ink" transform="matrix(-1 0 0 1 1557 0)"/>
+  <!-- Left crescent with dulled tips -->
+  <path d="
+    M 96 26
+    C 68 52, 68 148, 96 174
+    C 96 179, 89 182, 86 178
+    C 36 152, 36 48, 86 22
+    C 90 18, 96 22, 96 26
+    Z
+  " class="ink"/>
+  <!-- Right crescent (mirror) -->
+  <path d="
+    M 124 26
+    C 152 52, 152 148, 124 174
+    C 124 179, 131 182, 134 178
+    C 184 152, 184 48, 134 22
+    C 130 18, 124 22, 124 26
+    Z
+  " class="ink"/>
   <!-- Dots -->
-  <circle class="ink" cx="778.5" cy="270.5" r="30"/>
-  <circle cx="778.5" cy="369.5" r="41" fill="#C4882A"/>
-  <circle cx="778.5" cy="475.5" r="37" fill="#6B8089"/>
+  <circle cx="110" cy="65"  r="8.5"  class="ink"/>
+  <circle cx="110" cy="100" r="12"   fill="#C4882A"/>
+  <circle cx="110" cy="135" r="11"   fill="#7A9AAD"/>
 </svg>
