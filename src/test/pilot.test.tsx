@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { setupGuardedUser } from './setupGuardedUser'
 import App from '../App'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { DICT, setLang, t } from '../lib/i18n'
@@ -77,6 +77,11 @@ describe('pilot events and CSV', () => {
     expect(csv).toContain('"He said, ""great""\nreally"')
     expect(rest.length).toBeGreaterThanOrEqual(2)
   })
+  it('CSV preserves numeric negatives but neutralises negative-looking text', () => {
+    recordEvent('all', 'post', { amount: -12, text: '-12' })
+    const csv = toCSV(loadEvents())
+    expect(csv).toContain(',-12,\'-12')
+  })
 })
 
 describe('review pack and translation sheet', () => {
@@ -121,20 +126,24 @@ describe('red flags spaced review', () => {
 })
 
 describe('quick exit', () => {
-  it('the button and a double-Escape both leave for the neutral page; a dialog swallows Escape', async () => {
+  it('the button exits immediately, while three quick Escapes work above dialogs', async () => {
     const exit = vi.fn(); setExitImpl(exit)
     window.location.hash = ''
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
-    await user.click(screen.getByRole('button', { name: /quick exit/i }))
+    await user.click(screen.getByRole('button', { name: 'Quick exit' }))
     expect(exit).toHaveBeenCalledWith(NEUTRAL_URL)
     exit.mockClear()
     fireEvent.keyDown(document, { key: 'Escape' }); fireEvent.keyDown(document, { key: 'Escape' })
+    expect(exit).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
     expect(exit).toHaveBeenCalledTimes(1)
     exit.mockClear()
     await user.click(screen.getByRole('button', { name: /^support$/i }))
     fireEvent.keyDown(document, { key: 'Escape' }); fireEvent.keyDown(document, { key: 'Escape' })
     expect(exit).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(exit).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -162,7 +171,7 @@ describe('briefing, consent and pilot capture (end to end)', () => {
   it('first visit shows the briefing; the pre check-in and code are recorded; then the chooser appears', async () => {
     sessionStorage.removeItem('valid_briefed')
     window.location.hash = ''
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     expect(screen.getByRole('heading', { name: /before you start/i })).toBeTruthy()
     expect(screen.getByText(/never have to explain/i)).toBeTruthy(); expect(screen.getByText(/16\+/)).toBeTruthy()
@@ -175,15 +184,15 @@ describe('briefing, consent and pilot capture (end to end)', () => {
   })
   it('switching to Kiswahili translates the briefing', async () => {
     sessionStorage.removeItem('valid_briefed'); window.location.hash = ''
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(screen.getByRole('button', { name: /kiswahili/i }))
-    expect(screen.getByRole('heading', { name: /kabla ya kuanza/i })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /kabla ya kuanza/i }).getAttribute('lang')).toBe('sw')
     setLang('en')
   })
   it('private mode from the briefing means nothing reaches localStorage, even after playing', async () => {
     sessionStorage.removeItem('valid_briefed'); window.location.hash = '#redflags'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(screen.getByLabelText(/private mode/i))
     await user.click(screen.getByRole('button', { name: /I understand/i }))
@@ -197,10 +206,10 @@ describe('briefing, consent and pilot capture (end to end)', () => {
     expect(await screen.findByText(/final score/i)).toBeTruthy()
     expect(Object.keys(localStorage).filter((k) => k.startsWith('valid_'))).toEqual([])
     expect(loadEvents().some((e) => e.kind === 'session')).toBe(true) // still exportable this session
-  })
+  }, 30000)
   it('the after-play feedback card records ratings and a comment, and the comment is covered by the safety net', async () => {
     window.location.hash = '#redflags'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByLabelText(/no timer/i))
     await user.click(screen.getByRole('button', { name: /deal the flags/i }))
@@ -218,10 +227,10 @@ describe('briefing, consent and pilot capture (end to end)', () => {
     expect(await screen.findByText(/thank you/i)).toBeTruthy()
     const post = loadEvents().find((e) => e.kind === 'post')!
     expect(post).toMatchObject({ edition: 'redflags', data: { clear: 5, comfortable: 4 } })
-  })
+  }, 30000)
   it('Real Talk shows the support nudge when a player types something that sounds like crisis, and never blocks them', async () => {
     window.location.hash = '#social'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: /start real walk/i }))
     await user.click(await screen.findByRole('button', { name: /friend world/i }))

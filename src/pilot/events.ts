@@ -40,7 +40,7 @@ export const clearEvents = () => removeItem(KEY)
 /** Spreadsheet apps run cells starting with = + - @ as formulas. Neutralise them, and quote safely. */
 const cell = (v: unknown): string => {
   let s = v === undefined || v === null ? '' : String(v)
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

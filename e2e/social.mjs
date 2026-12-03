@@ -33,11 +33,11 @@ async function round(p, tag, pathway, players, instincts, { auditAll = false, au
     await click(p, 'save')
   }
   if (auditAll) await audit(p, `${tag}-coins`)
-  if (players > 1) { await click(p, 'Ann', { exact: true }); await click(p, 'award coin'); if (auditAll) await audit(p, `${tag}-coins-awarded`) }
+  if (players > 1) {   await click(p, 'Ann'); await click(p, 'award coin'); if (auditAll) await audit(p, `${tag}-coins-awarded`) }
   await click(p, 'finish round')
 }
 
-for (const [tag, w, h] of [['d', 1280, 800], ['m', 390, 844]]) {
+for (const [tag, w, h] of [['d', 1280, 800], ['m', 320, 844]]) {
   const p = await newPage(b, w, h)
   p.on('dialog', (d) => d.accept())
   await p.goto(URL, { waitUntil: 'networkidle0' })
@@ -45,7 +45,7 @@ for (const [tag, w, h] of [['d', 1280, 800], ['m', 390, 844]]) {
   await click(p, 'play real talk', { wait: 900 })
   await audit(p, `${tag}-s01-setup`)
   await click(p, 'add a player')
-  const ins = await p.$$('input[id^=name-]'); await ins[0].type('Ann'); await ins[1].type('Bo')
+  const ins = await p.$$('input[id^=name-]'); await ins[0].type('AnnVeryLongUnbrokenName'); await ins[1].type('Bo')
   await click(p, 'support'); await audit(p, `${tag}-s02-support`)
   await click(p, 'Elsewhere'); await click(p, 'United States'); await click(p, 'Kenya'); await click(p, 'close')
   await click(p, 'start real walk')

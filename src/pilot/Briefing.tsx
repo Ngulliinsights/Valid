@@ -25,33 +25,33 @@ export default function Briefing({ onDone }: { onDone: () => void }) {
       <div className="max-w-[760px] mx-auto px-6 py-10">
         <div className="flex justify-between items-center mb-10">
           <span className="font-extrabold tracking-wide">VALID</span>
-          <button type="button" className="underline underline-offset-4 font-bold" onClick={() => setLang(getLang() === 'en' ? 'sw' : 'en')}>{tr('lang.switch')}</button>
+        <button type="button" lang={getLang()} className="underline underline-offset-4 font-bold" onClick={() => setLang(getLang() === 'en' ? 'sw' : 'en')}>{tr('lang.switch')}</button>
         </div>
-        <h1 className="text-5xl font-extrabold leading-tight mb-8">{tr('brief.title')}</h1>
+      <h1 lang={getLang()} className="text-5xl font-extrabold leading-tight mb-8">{tr('brief.title')}</h1>
         <ul className="space-y-4 text-xl mb-10">
           {['brief.what', 'brief.skip', 'brief.local', 'brief.support', 'brief.audience'].map((k) => (
-            <li key={k} className="pl-5" style={{ borderLeft: '8px solid #D61F26' }}>{tr(k)}</li>
+          <li key={k} lang={getLang()} className="pl-5" style={{ borderLeft: '8px solid #D61F26' }}>{tr(k)}</li>
           ))}
         </ul>
 
         <label className="flex items-start gap-3 mb-8 cursor-pointer p-4 border-[3px] border-black">
           <input type="checkbox" checked={priv} onChange={(e) => { setPriv(e.target.checked); setPrivate(e.target.checked) }} style={{ width: 24, height: 24, marginTop: 2, accentColor: '#000' }} />
-          <span><b className="block">{tr('brief.private')}</b><span className="text-[15px]" style={{ color: '#444' }}>{tr('brief.private.help')}</span></span>
+        <span><b lang={getLang()} className="block">{tr('brief.private')}</b><span lang={getLang()} className="text-[15px]" style={{ color: '#444' }}>{tr('brief.private.help')}</span></span>
         </label>
 
         <div className="mb-8">
-          <label htmlFor="pcode" className="font-bold block mb-2">{tr('brief.code')}</label>
+        <label lang={getLang()} htmlFor="pcode" className="font-bold block mb-2">{tr('brief.code')}</label>
           <input id="pcode" value={code} onChange={(e) => setCodeState(e.target.value)} maxLength={20} autoComplete="off" className="px-4 py-3 text-lg border-[3px] border-black w-64" />
         </div>
 
         <section className="mb-10 p-5 border-[3px] border-black">
-          <h2 className="text-2xl font-extrabold mb-4">{tr('brief.checkin')}</h2>
+          <h2 lang={getLang()} className="text-2xl font-extrabold mb-4">{tr('brief.checkin')}</h2>
           <Likert name="pre-know" label={tr('item.know')} value={a.know} onChange={(n) => setA({ ...a, know: n })} />
           <Likert name="pre-tell" label={tr('item.tell')} value={a.tell} onChange={(n) => setA({ ...a, tell: n })} />
           <Likert name="pre-present" label={tr('item.present')} value={a.present} onChange={(n) => setA({ ...a, present: n })} />
         </section>
 
-        <button type="button" onClick={go} className="px-8 py-4 text-lg font-extrabold uppercase tracking-wide text-white bg-black border-[4px] border-black">{tr('brief.ack')} →</button>
+        <button type="button" lang={getLang()} onClick={go} className="px-8 py-4 text-lg font-extrabold uppercase tracking-wide text-white bg-black border-[4px] border-black">{tr('brief.ack')} →</button>
       </div>
     </main>
   )

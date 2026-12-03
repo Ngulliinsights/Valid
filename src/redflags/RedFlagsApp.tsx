@@ -1,137 +1,141 @@
 import { useReducer, useState } from 'react'
-import type { Flag, PatternId, RFCard } from './data'
+import type { Flag, PatternId } from './data'
 import { caseById } from './cases'
-import { applyCase, applyGame, cardsPerPlayer, dealCards, loadStore, playerIndexFor, ratingFlood, saveStore, scoreCase, scoreCard, shuffle } from './logic'
-import type { Player, Result, Store } from './logic'
+import { applyCase, applyGame, cardsPerPlayer, dealCards, loadStore, MAX_PER_CARD, playerIndexFor, ratingFlood, saveStore, scoreCase, scoreCard, shuffle } from './logic'
+import type { Player, Store } from './logic'
 import {
   BeatFlag, BeatReveal, CaseIntro, CaseList, Dex, FlagStage, Handoff, MoveChoice, MoveReveal, NameStage, Results, Reveal, Setup, Sources, Zoom,
 } from './screens'
 import { Shell } from './ui'
 import { recordEvent } from '../pilot/events'
+import ScreenInputGuard from '../components/ScreenInputGuard'
+import { initialState, reducer } from './state'
+import type { Phase } from './state'
 
-type Phase =
-  | 'setup' | 'handoff' | 'flag' | 'name' | 'reveal' | 'results' | 'dex' | 'sources'
-  | 'cases' | 'case-intro' | 'beat' | 'beat-reveal' | 'zoom' | 'move' | 'move-reveal'
-
-interface State {
-  phase: Phase; back: Phase; players: Player[]; cards: RFCard[]; idx: number; results: Result[]
-  picked: Flag | null; options: PatternId[]; chosen: PatternId | null; timer: boolean
-  caseId: string | null; beatIdx: number; beatPicks: Flag[]; moveId: string | null; prevBest: number
-}
-type Action =
-  | { type: 'START'; players: Player[]; cards: RFCard[]; timer: boolean }
-  | { type: 'GO' } | { type: 'PICKED'; picked: Flag; options: PatternId[] }
-  | { type: 'RESOLVE'; result: Result; chosen: PatternId | null } | { type: 'NEXT' }
-  | { type: 'DEX'; from: Phase } | { type: 'SOURCES'; from: Phase } | { type: 'BACK' } | { type: 'RESET' }
-  | { type: 'OPEN_CASES' } | { type: 'PICK_CASE'; id: string } | { type: 'CASE_BEGIN' }
-  | { type: 'BEAT_PICK'; flag: Flag } | { type: 'BEAT_NEXT'; beats: number } | { type: 'TO_MOVE' }
-  | { type: 'MOVE_PICK'; id: string; prevBest: number }
-
-const init: State = {
-  phase: 'setup', back: 'setup', players: [], cards: [], idx: 0, results: [], picked: null, options: [], chosen: null, timer: true,
-  caseId: null, beatIdx: 0, beatPicks: [], moveId: null, prevBest: 0,
-}
-
-function reducer(s: State, a: Action): State {
-  switch (a.type) {
-    case 'START': return { ...init, phase: a.players.length > 1 ? 'handoff' : 'flag', players: a.players, cards: a.cards, timer: a.timer }
-    case 'GO': return { ...s, phase: 'flag' }
-    case 'PICKED': return { ...s, phase: 'name', picked: a.picked, options: a.options }
-    case 'RESOLVE': return { ...s, phase: 'reveal', results: [...s.results, a.result], chosen: a.chosen }
-    case 'NEXT':
-      return s.idx + 1 >= s.cards.length
-        ? { ...s, phase: 'results' }
-        : { ...s, idx: s.idx + 1, phase: s.players.length > 1 ? 'handoff' : 'flag', picked: null, options: [], chosen: null }
-    case 'DEX': return { ...s, phase: 'dex', back: a.from }
-    case 'SOURCES': return { ...s, phase: 'sources', back: a.from }
-    case 'BACK': return { ...s, phase: s.back }
-    case 'RESET': return init
-    case 'OPEN_CASES': return { ...s, phase: 'cases', back: 'setup' }
-    case 'PICK_CASE': return { ...s, phase: 'case-intro', caseId: a.id, beatIdx: 0, beatPicks: [], moveId: null, back: 'cases' }
-    case 'CASE_BEGIN': return { ...s, phase: 'beat' }
-    case 'BEAT_PICK': return { ...s, phase: 'beat-reveal', beatPicks: [...s.beatPicks, a.flag] }
-    case 'BEAT_NEXT': return a.beats > s.beatIdx + 1 ? { ...s, phase: 'beat', beatIdx: s.beatIdx + 1 } : { ...s, phase: 'zoom' }
-    case 'TO_MOVE': return { ...s, phase: 'move' }
-    case 'MOVE_PICK': return { ...s, phase: 'move-reveal', moveId: a.id, prevBest: a.prevBest }
-  }
-}
+/** Phases with no game in progress, so leaving needs no confirmation. */
+const IDLE_PHASES: ReadonlySet<Phase> = new Set<Phase>(['setup', 'results', 'dex', 'sources', 'cases', 'case-intro', 'move-reveal'])
 
 export default function RedFlagsApp({ onExit, onNext }: { onExit: () => void; onNext: () => void }) {
-  const [s, dispatch] = useReducer(reducer, init)
+  const [s, dispatch] = useReducer(reducer, initialState)
   const [store, setStore] = useState<Store>(loadStore)
+
+  // card and player are only meaningful during a quick game; kase only during a case.
   const card = s.cards[s.idx]
   const player = s.players[playerIndexFor(s.idx, s.players.length || 1)]
-  const multi = s.players.length > 1
   const kase = s.caseId ? caseById(s.caseId) : undefined
+  const isLastCard = s.idx + 1 >= s.cards.length
 
-  const start = (players: Player[], timer: boolean) =>
-    dispatch({ type: 'START', players, timer, cards: dealCards(players.length * cardsPerPlayer(players.length), store.seen, Math.random, store.missed) })
-
-  const resolve = (picked: Flag | null, chosen: PatternId | null, named: boolean | null) => {
-    const sc = scoreCard(card.flag, picked, named === true)
-    dispatch({ type: 'RESOLVE', chosen, result: { cardId: card.id, playerId: player.id, picked, named, ...sc } })
+  const persist = (updated: Store) => {
+    saveStore(updated)
+    setStore(updated)
   }
 
-  const next = () => {
-    if (s.idx + 1 >= s.cards.length) {
-      const updated = applyGame(store, s.results)
-      saveStore(updated); setStore(updated)
-      const total = s.results.reduce((n, r) => n + r.total, 0)
-      recordEvent('redflags', 'session', { mode: 'quick', players: s.players.length, cards: s.cards.length, score: total, max: s.cards.length * 3, accuracy: Math.round((total / (s.cards.length * 3)) * 100) })
-    }
+  // Quick game
+
+  const start = (players: Player[], timer: boolean) => {
+    const count = players.length * cardsPerPlayer(players.length)
+    dispatch({ type: 'START', players, timer, cards: dealCards(count, store.seen, Math.random, store.missed) })
+  }
+
+  const pickFlag = (picked: Flag | null) => {
+    if (picked === null) resolve(null, null, null)
+    else dispatch({ type: 'PICKED', picked, options: shuffle([card.pattern, ...card.decoys]) })
+  }
+
+  const resolve = (picked: Flag | null, chosen: PatternId | null, named: boolean | null) => {
+    const score = scoreCard(card.flag, picked, named === true)
+    dispatch({ type: 'RESOLVE', chosen, result: { cardId: card.id, playerId: player.id, picked, named, ...score } })
+  }
+
+  const finishGame = () => {
+    persist(applyGame(store, s.results))
+    const score = s.results.reduce((sum, r) => sum + r.total, 0)
+    const max = s.cards.length * MAX_PER_CARD
+    recordEvent('redflags', 'session', { mode: 'quick', players: s.players.length, cards: s.cards.length, score, max, accuracy: Math.round((score / max) * 100) })
+  }
+
+  const nextCard = () => {
+    if (isLastCard) finishGame()
     dispatch({ type: 'NEXT' })
   }
 
+  // Case mode
+
   const pickMove = (id: string) => {
     if (!kase) return
-    const sc = scoreCase(kase, s.beatPicks, id)
-    const total = sc.total
-    recordEvent('redflags', 'session', { mode: 'case', case: kase.id, reading: sc.reading, move: sc.move, total, max: sc.max, rating: sc.rating ?? '' })
+    const { reading, move, total, max, rating } = scoreCase(kase, s.beatPicks, id)
+    recordEvent('redflags', 'session', { mode: 'case', case: kase.id, reading, move, total, max, rating: rating ?? '' })
     const prevBest = store.cases[kase.id] ?? 0
-    const updated = applyCase(store, kase.id, total)
-    saveStore(updated); setStore(updated)
+    persist(applyCase(store, kase.id, total))
     dispatch({ type: 'MOVE_PICK', id, prevBest })
   }
 
-  const idle = ['setup', 'results', 'dex', 'sources', 'cases', 'case-intro', 'move-reveal'].includes(s.phase)
-  const exitHome = () => { if (idle || window.confirm('Leave this game?')) onExit() }
+  // Navigation
+
+  const reset = () => dispatch({ type: 'RESET' })
+  const back = () => dispatch({ type: 'BACK' })
+  const openCases = () => dispatch({ type: 'OPEN_CASES' })
+  const pickCase = (id: string) => dispatch({ type: 'PICK_CASE', id })
+  const openSources = (from: Phase) => () => dispatch({ type: 'SOURCES', from })
+
+  const exitHome = () => {
+    if (IDLE_PHASES.has(s.phase) || window.confirm('Leave this game?')) onExit()
+  }
 
   let flood: Flag | undefined
   if (s.phase === 'reveal') flood = card.flag
   else if (s.phase === 'beat-reveal' && kase) flood = kase.beats[s.beatIdx].flag
   else if (s.phase === 'move-reveal' && kase) flood = ratingFlood(scoreCase(kase, s.beatPicks, s.moveId).rating)
 
-  const dexBtn = s.phase === 'setup' ? () => dispatch({ type: 'DEX', from: 'setup' }) : undefined
-  const sources = (from: Phase) => () => dispatch({ type: 'SOURCES', from })
+  const renderScreen = () => {
+    switch (s.phase) {
+      case 'setup':
+        return <Setup store={store} onStart={start} onCases={openCases} onSources={openSources('setup')} />
+      case 'handoff':
+        return <Handoff player={player} n={s.idx + 1} total={s.cards.length} onGo={() => dispatch({ type: 'GO' })} />
+      case 'flag':
+        return <FlagStage key={card.id} card={card} player={player} n={s.idx + 1} total={s.cards.length} timer={s.timer} showName={s.players.length > 1} onPick={pickFlag} />
+      case 'name':
+        return s.picked && (
+          <NameStage key={card.id} card={card} picked={s.picked} options={s.options} timer={s.timer}
+            onName={(id) => resolve(s.picked, id, id !== null && id === card.pattern)} />
+        )
+      case 'reveal':
+        return <Reveal key={card.id} card={card} result={s.results[s.results.length - 1]} chosen={s.chosen} last={isLastCard} onNext={nextCard} />
+      case 'results':
+        return <Results players={s.players} results={s.results} onAgain={reset} onDex={() => dispatch({ type: 'DEX', from: 'results' })} onNext={onNext} />
+      case 'dex':
+        return <Dex store={store} onBack={back} onSources={openSources('dex')} />
+      case 'sources':
+        return <Sources onBack={back} />
+      case 'cases':
+        return <CaseList store={store} onPick={pickCase} onBack={reset} />
+      case 'case-intro':
+        return kase && <CaseIntro key={kase.id} c={kase} onStart={() => dispatch({ type: 'CASE_BEGIN' })} />
+      case 'beat':
+        return kase && <BeatFlag key={`${kase.id}-${s.beatIdx}`} c={kase} i={s.beatIdx} onPick={(flag) => dispatch({ type: 'BEAT_PICK', flag })} />
+      case 'beat-reveal':
+        return kase && (
+          <BeatReveal key={`${kase.id}-r${s.beatIdx}`} c={kase} i={s.beatIdx} picked={s.beatPicks[s.beatIdx]}
+            onNext={() => dispatch({ type: 'BEAT_NEXT', beats: kase.beats.length })} />
+        )
+      case 'zoom':
+        return kase && <Zoom key={kase.id} c={kase} picks={s.beatPicks} onNext={() => dispatch({ type: 'TO_MOVE' })} />
+      case 'move':
+        return kase && <MoveChoice key={kase.id} c={kase} onPick={pickMove} />
+      case 'move-reveal':
+        return kase && s.moveId && (
+          <MoveReveal key={kase.id} c={kase} moveId={s.moveId} picks={s.beatPicks} best={Math.max(s.prevBest, 0)}
+            onList={openCases} onAgain={() => pickCase(kase.id)} />
+        )
+    }
+  }
 
   return (
-    <Shell flood={flood} onExit={exitHome} onDex={dexBtn}>
-      {s.phase === 'setup' && <Setup store={store} onStart={start} onCases={() => dispatch({ type: 'OPEN_CASES' })} onSources={sources('setup')} />}
-      {s.phase === 'handoff' && <Handoff player={player} n={s.idx + 1} total={s.cards.length} onGo={() => dispatch({ type: 'GO' })} />}
-      {s.phase === 'flag' && (
-        <FlagStage key={card.id} card={card} player={player} n={s.idx + 1} total={s.cards.length} timer={s.timer} showName={multi}
-          onPick={(f) => (f === null ? resolve(null, null, null) : dispatch({ type: 'PICKED', picked: f, options: shuffle([card.pattern, ...card.decoys]) }))} />
-      )}
-      {s.phase === 'name' && s.picked && (
-        <NameStage key={card.id} card={card} picked={s.picked} options={s.options} timer={s.timer}
-          onName={(id) => resolve(s.picked, id, id !== null && id === card.pattern)} />
-      )}
-      {s.phase === 'reveal' && <Reveal key={card.id} card={card} result={s.results[s.results.length - 1]} chosen={s.chosen} last={s.idx + 1 >= s.cards.length} onNext={next} />}
-      {s.phase === 'results' && <Results players={s.players} results={s.results} onAgain={() => dispatch({ type: 'RESET' })} onDex={() => dispatch({ type: 'DEX', from: 'results' })} onNext={onNext} />}
-      {s.phase === 'dex' && <Dex store={store} onBack={() => dispatch({ type: 'BACK' })} onSources={sources('dex')} />}
-      {s.phase === 'sources' && <Sources onBack={() => dispatch({ type: 'BACK' })} />}
-
-      {s.phase === 'cases' && <CaseList store={store} onPick={(id) => dispatch({ type: 'PICK_CASE', id })} onBack={() => dispatch({ type: 'RESET' })} />}
-      {kase && s.phase === 'case-intro' && <CaseIntro key={kase.id} c={kase} onStart={() => dispatch({ type: 'CASE_BEGIN' })} />}
-      {kase && s.phase === 'beat' && <BeatFlag key={`${kase.id}-${s.beatIdx}`} c={kase} i={s.beatIdx} onPick={(flag) => dispatch({ type: 'BEAT_PICK', flag })} />}
-      {kase && s.phase === 'beat-reveal' && <BeatReveal key={`${kase.id}-r${s.beatIdx}`} c={kase} i={s.beatIdx} picked={s.beatPicks[s.beatIdx]} onNext={() => dispatch({ type: 'BEAT_NEXT', beats: kase.beats.length })} />}
-      {kase && s.phase === 'zoom' && <Zoom key={kase.id} c={kase} picks={s.beatPicks} onNext={() => dispatch({ type: 'TO_MOVE' })} />}
-      {kase && s.phase === 'move' && <MoveChoice key={kase.id} c={kase} onPick={pickMove} />}
-      {kase && s.phase === 'move-reveal' && s.moveId && (
-        <MoveReveal key={kase.id} c={kase} moveId={s.moveId} picks={s.beatPicks} best={Math.max(s.prevBest, 0)}
-          onList={() => dispatch({ type: 'OPEN_CASES' })} onAgain={() => dispatch({ type: 'PICK_CASE', id: kase.id })} />
-      )}
-    </Shell>
+    <ScreenInputGuard screen={`${s.phase}:${s.idx}:${s.caseId ?? ''}:${s.beatIdx}`}>
+      <Shell flood={flood} onExit={exitHome} onDex={s.phase === 'setup' ? () => dispatch({ type: 'DEX', from: 'setup' }) : undefined}>
+        {renderScreen()}
+      </Shell>
+    </ScreenInputGuard>
   )
 }
-

@@ -1,14 +1,21 @@
-import { useCallback, useReducer, useState } from 'react'
-import { applyRound, clearJournal, dueIds, emptyJournal, loadJournal, saveJournal } from './lib/logic'
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import ScreenInputGuard from '../components/ScreenInputGuard'
+import { recordEvent } from '../pilot/events'
+import { applyRound, clearJournal, dueIds, emptyJournal, loadJournal, saveJournal, score } from './lib/logic'
 import { initialState, reducer } from './lib/session'
+import type { Phase } from './lib/session'
 import Setup from './screens/Setup'
 import Board from './screens/Board'
 import { FeelingFirst, Shuffle, MakeItPersonal, Coins } from './screens/Round'
 import Milestone from './screens/Milestone'
 import JournalView from './screens/JournalView'
-import type { CoinAward, Journal, Player, RoundRecord, SocialScenario } from './types'
-import { recordEvent } from '../pilot/events'
-import { score } from './lib/logic'
+import type { CoinAward, Journal, Player, PlayerRound, RoundRecord, SocialScenario } from './types'
+
+/** Phases that only make sense while a scenario is in play */
+const ROUND_PHASES: ReadonlySet<Phase> = new Set<Phase>(['p1', 'p2', 'p3', 'coins'])
+
+const avg1 = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : 0)
 
 export default function SocialApp({ onExit }: { onExit: () => void }) {
   const [s, dispatch] = useReducer(reducer, initialState)
@@ -16,56 +23,81 @@ export default function SocialApp({ onExit }: { onExit: () => void }) {
   const [saveFailed, setSaveFailed] = useState(false)
   const [now] = useState(() => Date.now())
   const [back, setBack] = useState<'setup' | 'board'>('setup')
+  // Blocks a double-click on "Finish round" from recording the round twice
+  const roundFinished = useRef(false)
+
+  const dueCount = useMemo(() => dueIds(journal, now).length, [journal, now])
 
   const commit = useCallback((next: Journal) => {
     setJournal(next)
     setSaveFailed(!saveJournal(next))
   }, [])
 
-  const openJournal = (from: 'setup' | 'board') => { setBack(from); dispatch({ type: 'GOTO', phase: 'journal' }) }
-  const leaveGame = () => { if (s.rounds.length === 0 || window.confirm('Leave this game? Finished rounds are already saved to your journal.')) onExit() }
+  const goto = (phase: Phase) => dispatch({ type: 'GOTO', phase })
+  const openJournal = (from: 'setup' | 'board') => { setBack(from); goto('journal') }
+  const leaveGame = () => {
+    if (s.rounds.length === 0 || window.confirm('Leave this game? Finished rounds are already saved to your journal.')) onExit()
+  }
+  const pick = (scenario: SocialScenario) => { roundFinished.current = false; dispatch({ type: 'PICK', scenario }) }
 
   const finishRound = (awards: CoinAward[]) => {
-    if (!s.scenario) return
-    const now = Date.now()
+    const scenario = s.scenario
+    if (!scenario || roundFinished.current) return
+    const players = s.players.flatMap((p) => {
+      const entry = s.entries[p.id]
+      return entry ? [{ ...entry, name: p.name }] : []
+    })
+    if (players.length === 0) return
+    roundFinished.current = true
+
+    const at = Date.now()
     const rec: RoundRecord = {
-      id: `${now}-${Math.random().toString(36).slice(2, 8)}`, at: now,
-      scenarioId: s.scenario.id, pathway: s.scenario.pathway, coins: awards,
-      players: s.players.map((p) => ({ ...s.entries[p.id], name: p.name })),
+      id: `${at}-${Math.random().toString(36).slice(2, 8)}`, at,
+      scenarioId: scenario.id, pathway: scenario.pathway, coins: awards, players,
     }
-    const avg = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10
     recordEvent('social', 'session', {
-      scenario: rec.scenarioId, pathway: rec.pathway, players: rec.players.length,
-      instinctAvg: avg(rec.players.map((p) => score(p.instinctChecks))), commitAvg: avg(rec.players.map((p) => score(p.commitChecks))), coins: awards.length,
+      scenario: rec.scenarioId, pathway: rec.pathway, players: players.length,
+      instinctAvg: avg1(players.map((p) => score(p.instinctChecks))),
+      commitAvg: avg1(players.map((p) => score(p.commitChecks))),
+      coins: awards.length,
     })
     commit(applyRound(journal, rec))
     dispatch({ type: 'FINISH_ROUND', record: rec })
   }
 
-  const common = { scenario: s.scenario as SocialScenario, players: s.players, onExit: leaveGame }
+  const screen = `${s.phase}:${s.scenario?.id ?? ''}:${s.rounds.length}`
+  const guarded = (content: ReactNode) => <ScreenInputGuard screen={screen}>{content}</ScreenInputGuard>
 
-  switch (s.phase) {
+  // A round screen without a scenario can't render; fall back to the board instead of crashing.
+  const scenario = s.scenario
+  const phase: Phase = ROUND_PHASES.has(s.phase) && !scenario ? 'board' : s.phase
+  const common = { scenario: scenario as SocialScenario, players: s.players, onExit: leaveGame }
+  const setEntry = (entry: PlayerRound) => dispatch({ type: 'SET_ENTRY', entry })
+
+  switch (phase) {
     case 'setup':
-      return <Setup onStart={(p: Player[]) => dispatch({ type: 'START', players: p })} onExit={onExit} onJournal={() => openJournal('setup')} dueCount={dueIds(journal, now).length} />
+      return guarded(<Setup onStart={(p: Player[]) => dispatch({ type: 'START', players: p })} onExit={onExit} onJournal={() => openJournal('setup')} dueCount={dueCount} />)
     case 'board':
-      return <Board rounds={s.rounds} journal={journal} now={now} onPick={(sc) => dispatch({ type: 'PICK', scenario: sc })}
-        onMilestone={() => dispatch({ type: 'GOTO', phase: 'milestone' })} onExit={leaveGame} onJournal={() => openJournal('board')} />
+      return guarded(<Board rounds={s.rounds} journal={journal} now={now} onPick={pick}
+        onMilestone={() => goto('milestone')} onExit={leaveGame} onJournal={() => openJournal('board')} />)
     case 'p1':
-      return <FeelingFirst {...common} onEntry={(entry) => dispatch({ type: 'SET_ENTRY', entry })}
-        onDone={() => dispatch({ type: 'GOTO', phase: 'p2' })} onPass={() => dispatch({ type: 'ABANDON_ROUND' })} />
+      return guarded(<FeelingFirst {...common} onEntry={setEntry} onDone={() => goto('p2')} onPass={() => dispatch({ type: 'ABANDON_ROUND' })} />)
     case 'p2':
-      return <Shuffle {...common} entries={s.entries} onNext={() => dispatch({ type: 'GOTO', phase: 'p3' })} />
+      return guarded(<Shuffle {...common} entries={s.entries} onNext={() => goto('p3')} />)
     case 'p3':
-      return <MakeItPersonal {...common} entries={s.entries} onEntry={(entry) => dispatch({ type: 'SET_ENTRY', entry })}
-        onDone={() => dispatch({ type: 'GOTO', phase: 'coins' })} />
+      return guarded(<MakeItPersonal {...common} entries={s.entries} onEntry={setEntry} onDone={() => goto('coins')} />)
     case 'coins':
-      return <Coins {...common} onFinish={finishRound} />
+      return guarded(<Coins {...common} onFinish={finishRound} />)
     case 'milestone':
-      return <Milestone rounds={s.rounds} players={s.players} onKeepPlaying={() => dispatch({ type: 'GOTO', phase: 'board' })} onFinish={onExit} onExit={leaveGame} />
+      return guarded(<Milestone rounds={s.rounds} players={s.players} onKeepPlaying={() => goto('board')} onFinish={onExit} onExit={leaveGame} />)
     case 'journal':
-      return <JournalView journal={journal} now={now} saveFailed={saveFailed} onExit={onExit}
-        onBack={() => dispatch({ type: 'GOTO', phase: s.players.length ? 'board' : back })}
+      return guarded(<JournalView journal={journal} now={now} saveFailed={saveFailed} onExit={onExit}
+        onBack={() => goto(s.players.length ? 'board' : back)}
         onClear={() => { clearJournal(); commit(emptyJournal()) }}
-        onSetStatus={(id, status) => commit({ ...journal, commitments: journal.commitments.map((c) => (c.id === id ? { ...c, status } : c)) })} />
+        onSetStatus={(id, status) => commit({ ...journal, commitments: journal.commitments.map((c) => (c.id === id ? { ...c, status } : c)) })} />)
+    default: {
+      const unhandled: never = phase
+      return unhandled
+    }
   }
 }

@@ -5,6 +5,7 @@
   --sub: rgba(13,13,13,.72);
   min-height: 100vh; background: var(--bg); color: var(--fg); transition: background .35s ease, color .35s ease;
   font-family: 'Space Grotesk Variable', 'Helvetica Neue', Arial, sans-serif; font-size: 17px; line-height: 1.5; color-scheme: light;
+  overflow-wrap: anywhere;
 }
 .rf[data-flag="red"] { --bg: var(--red); --fg: #fff; --btn-bg: #fff; --btn-fg: var(--red); --sub: #fff; }
 .rf[data-flag="yellow"] { --bg: var(--yel); --fg: #0d0d0d; --btn-bg: #0d0d0d; --btn-fg: var(--yel); --sub: rgba(13,13,13,.8); }

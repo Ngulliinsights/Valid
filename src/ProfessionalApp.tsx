@@ -9,6 +9,7 @@ import '@fontsource/dm-sans/400.css'
 import '@fontsource/dm-sans/500.css'
 import '@fontsource/dm-sans/400-italic.css'
 import { useCallback, useMemo, useReducer } from 'react'
+import ScreenInputGuard from './components/ScreenInputGuard'
 
 import LandingSection          from './sections/LandingSection'
 import ScenarioSelection       from './sections/ScenarioSelection'
@@ -185,6 +186,7 @@ export default function ProfessionalApp({ onChangeEdition }: ProfessionalAppProp
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
+    <ScreenInputGuard screen={`${phase}:${scenarioSelection?.vertical ?? ''}:${scenarioSelection?.complexity ?? ''}`}>
     <main className="min-h-screen bg-ground">
       {phase === 'landing' && (
         <LandingSection onBegin={handleGoToScenarioSelection} onChangeEdition={onChangeEdition} />
@@ -244,5 +246,6 @@ export default function ProfessionalApp({ onChangeEdition }: ProfessionalAppProp
         <PracticeHistory onReturn={handleReset} />
       )}
     </main>
+    </ScreenInputGuard>
   )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import SafetyNudge from '../components/SafetyNudge'
-import { useT } from '../lib/i18n'
+import { getLang, useT } from '../lib/i18n'
 import { recordEvent } from './events'
 import type { Edition, EventData } from './events'
 import Likert from './Likert'
@@ -27,7 +27,7 @@ export default function PilotFeedback({ edition, context = {}, variant = 'paper'
   }
 
   return (
-    <section className="mt-8 p-5" style={{ background: v.bg, color: v.fg, border: `3px solid ${v.br}` }} aria-label={tr('fb.title')}>
+    <section lang={getLang()} className="mt-8 p-5" style={{ background: v.bg, color: v.fg, border: `3px solid ${v.br}` }} aria-label={tr('fb.title')}>
       {sent ? <p className="font-bold">{tr('fb.thanks')}</p> : (
         <>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-2xl font-extrabold text-left w-full">{tr('fb.title')} {open ? '–' : '+'}</button>

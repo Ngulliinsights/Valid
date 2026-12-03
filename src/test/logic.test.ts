@@ -3,6 +3,7 @@ import { analyzeResponseType } from '../lib/responseAnalysis'
 import { TIER_STYLES } from '../config/cardStyles'
 import { SCENARIOS } from '../data/scenarios'
 import { SCENARIOS as SOCIAL } from '../social/data/content'
+import { initialState as initialRedFlagsState, reducer as redFlagsReducer } from '../redflags/state'
 import {
   DAY, applyRound, boardScenarios, coinPool, drawScenario, dueIds, emptyJournal, growth,
   loadJournal, milestoneReady, nextReview, saveJournal, spiralPoints, topDogSuggestion,
@@ -122,13 +123,17 @@ describe('social logic', () => {
     const rs = [round('1', 'friend-anxiety', 'friend', [['Ann', 0, 4], ['Bo', 3, 4], ['Cy', 5, 5]])]
     expect(coinPool(rs)).toBe(2)
     expect(growth(rs[0].players[0])).toBe(4)
-    expect(topDogSuggestion(rs)).toEqual(['Ann'])
+    expect(topDogSuggestion(rs)).toEqual(['p0'])
     expect(topDogSuggestion([round('2', 'a', 'friend', [['X', 2, 2], ['Y', 3, 1]])])).toEqual([])
-    expect(topDogSuggestion([round('3', 'a', 'friend', [['X', 1, 3], ['Y', 0, 2]])]).sort()).toEqual(['X', 'Y'])
+    expect(topDogSuggestion([round('3', 'a', 'friend', [['X', 1, 3], ['Y', 0, 2]])]).sort()).toEqual(['p0', 'p1'])
+  })
+  it('keeps Top Dog players with identical names separate by player id', () => {
+    expect(topDogSuggestion([round('same-name', 'friend-anxiety', 'friend', [['Ann', 0, 4], ['Ann', 3, 4]])])).toEqual(['p0'])
   })
   it('journal survives corrupt or hostile storage and storage failure', () => {
     localStorage.setItem('valid_social_journal_v1', '{not json')
     expect(loadJournal()).toEqual(emptyJournal())
+    expect(localStorage.getItem('valid_social_journal_v1')).toBe(JSON.stringify(emptyJournal()))
     localStorage.setItem('valid_social_journal_v1', JSON.stringify({ v: 1, rounds: 'x' }))
     expect(loadJournal()).toEqual(emptyJournal())
     const orig = Storage.prototype.setItem
@@ -136,5 +141,30 @@ describe('social logic', () => {
     expect(saveJournal(emptyJournal())).toBe(false)
     Storage.prototype.setItem = orig
     expect(saveJournal(emptyJournal())).toBe(true)
+  })
+  it('drops malformed nested journal records and persists only valid records', () => {
+    const valid = round('valid', 'friend-anxiety', 'friend', [['Ann', 1, 3]])
+    const invalid = { ...valid, players: [{ ...valid.players[0], instinctChecks: ['unknown'] }] }
+    const commitment = { id: 'c1', roundId: 'valid', playerName: 'Ann', scenarioId: 'friend-anxiety', text: 'Ask first', status: 'open', at: 1_000 }
+    localStorage.setItem('valid_social_journal_v1', JSON.stringify({
+      v: 1,
+      rounds: [valid, invalid],
+      commitments: [commitment, { ...commitment, status: 'unknown' }],
+      review: { 'friend-anxiety': { box: 0, due: 2_000 }, invalid: { box: 9, due: 'soon' } },
+    }))
+
+    const loaded = loadJournal()
+    expect(loaded.rounds).toEqual([valid])
+    expect(loaded.commitments).toEqual([commitment])
+    expect(loaded.review).toEqual({ 'friend-anxiety': { box: 0, due: 2_000 } })
+    expect(JSON.parse(localStorage.getItem('valid_social_journal_v1')!)).toEqual(loaded)
+  })
+  it('returns from Evidence to Dex and then to the original screen', () => {
+    const dex = redFlagsReducer(initialRedFlagsState, { type: 'DEX', from: 'setup' })
+    const evidence = redFlagsReducer(dex, { type: 'SOURCES', from: 'dex' })
+    const backToDex = redFlagsReducer(evidence, { type: 'BACK' })
+    const backToSetup = redFlagsReducer(backToDex, { type: 'BACK' })
+    expect(backToDex.phase).toBe('dex')
+    expect(backToSetup.phase).toBe('setup')
   })
 })

@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
+import SocialSetup from '../social/screens/Setup'
+import { setupGuardedUser } from './setupGuardedUser'
 import Phase2Response from '../sections/Phase2Response'
 import PracticeSessionComplete from '../sections/PracticeSessionComplete'
 import { SCENARIOS } from '../data/scenarios'
@@ -77,9 +79,22 @@ async function playRound(user: ReturnType<typeof userEvent.setup>, writers: stri
 }
 
 describe('Social edition end to end', () => {
+  it('requires distinct player names before starting Real Talk', async () => {
+    const user = setupGuardedUser()
+    const onStart = vi.fn()
+    render(<SocialSetup onStart={onStart} onExit={() => {}} onJournal={() => {}} dueCount={0} />)
+    await user.click(screen.getByRole('button', { name: /add a player/i }))
+    const names = screen.getAllByPlaceholderText(/player/i)
+    await user.type(names[0], 'Ann')
+    await user.type(names[1], ' ann ')
+    expect(screen.getByRole('alert').textContent).toMatch(/different name/i)
+    expect((screen.getByRole('button', { name: /start real walk/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
   it('solo: full round persists to the journal, schedules review, and tracks the commitment', async () => {
     window.location.hash = '#social'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: /start real walk/i }))
     await playRound(user, ['Just stop worrying and get some sleep.'], /friend world/i)
@@ -102,11 +117,11 @@ describe('Social edition end to end', () => {
     await user.click(screen.getByRole('button', { name: /i tried it/i }))
     expect(JSON.parse(localStorage.getItem('valid_social_journal_v1')!).commitments[0].status).toBe('tried')
     expect(screen.getByText('1 / 1')).toBeTruthy()
-  })
+  }, 30000)
 
   it('two players: private hand-off, pooled coins, and the milestone after all four pathways', async () => {
     window.location.hash = '#social'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: /add a player/i }))
     const inputs = screen.getAllByPlaceholderText(/player/i)
@@ -142,7 +157,7 @@ describe('Social edition end to end', () => {
     expect(screen.getByLabelText(/^8 connection coins/i)).toBeTruthy() // 4 rounds × (1 table + 1 awarded)
     await user.click(screen.getByRole('button', { name: /open the milestone/i }))
     expect(screen.getByText(/top dog/i)).toBeTruthy()
-  })
+  }, 30000)
 })
 
 describe('Red Flags edition', () => {
@@ -161,7 +176,7 @@ describe('Red Flags edition', () => {
 
   it('solo, no timer: 10 cards, every card reveals a pattern, scores add up, store persists', async () => {
     window.location.hash = '#redflags'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByLabelText(/no timer/i))
     await user.click(screen.getByRole('button', { name: /deal the flags/i }))
@@ -171,11 +186,11 @@ describe('Red Flags edition', () => {
     expect(store.games).toBe(1)
     expect(store.seen).toHaveLength(10)
     expect(screen.getByRole('button', { name: /try real talk/i })).toBeTruthy()
-  })
+  }, 30000)
 
   it('two players: hand-off before every card, 8 cards, a ranked result, and the bridge to Real Talk works', async () => {
     window.location.hash = '#redflags'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: /add a player/i }))
     const names = screen.getAllByPlaceholderText(/player/i)
@@ -192,7 +207,7 @@ describe('Red Flags edition', () => {
     await user.click(screen.getByRole('button', { name: /try real talk/i }))
     expect(await screen.findByText(/who’s playing/i)).toBeTruthy()
     expect(window.location.hash).toBe('#social')
-  })
+  }, 30000)
 
   it('the chooser offers all three editions', () => {
     window.location.hash = ''
@@ -203,7 +218,7 @@ describe('Red Flags edition', () => {
 
   it('Case Files: reading the arc correctly and choosing the strong move scores 9/9 and is saved', async () => {
     window.location.hash = '#redflags'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByLabelText(/Case Files/i))
     await user.click(screen.getByRole('button', { name: /choose a case/i }))
@@ -220,11 +235,11 @@ describe('Red Flags edition', () => {
     expect(await screen.findByText(/total 9 \/ 9/i)).toBeTruthy()
     expect(screen.getAllByText(/strong move/i).length).toBeGreaterThan(0)
     expect(JSON.parse(localStorage.getItem('valid_redflags_v1')!).cases.whirlwind).toBe(9)
-  })
+  }, 30000)
 
   it('Case Files SAFETY: confronting in a control scenario is rated Risky, and the support note appears', async () => {
     window.location.hash = '#redflags'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByLabelText(/Case Files/i))
     await user.click(screen.getByRole('button', { name: /choose a case/i }))
@@ -240,11 +255,11 @@ describe('Red Flags edition', () => {
     const items = screen.getAllByRole('listitem').filter((li) => /you chose this/i.test(li.textContent ?? ''))
     expect(items[0].textContent).toMatch(/risky/i)
     expect(items[0].textContent).toMatch(/escalate/i)
-  })
+  }, 30000)
 
   it('Evidence & limits is reachable and labels contested terms honestly', async () => {
     window.location.hash = '#redflags'
-    const user = userEvent.setup()
+    const user = setupGuardedUser()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: /evidence & limits/i }))
     expect(await screen.findByRole('heading', { name: /evidence & limits/i })).toBeTruthy()

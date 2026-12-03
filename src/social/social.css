@@ -10,6 +10,7 @@
   background-size: 22px 22px;
   font-family: 'Bricolage Grotesque Variable', 'Trebuchet MS', system-ui, sans-serif;
   font-size: 16px; line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .rt *::selection { background: var(--sun); color: var(--ink); }
 .rt-display { font-family: 'Fraunces Variable', Georgia, serif; font-variation-settings: 'SOFT' 100, 'WONK' 1; font-weight: 700; letter-spacing: -0.015em; line-height: 1.08; }

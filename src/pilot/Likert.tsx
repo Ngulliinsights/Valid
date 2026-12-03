@@ -1,10 +1,10 @@
-import { useT } from '../lib/i18n'
+import { getLang, useT } from '../lib/i18n'
 
 /** 1–5 agreement scale with accessible names. */
 export default function Likert({ name, label, value, onChange }: { name: string; label: string; value: number | null; onChange: (n: number) => void }) {
   const tr = useT()
   return (
-    <fieldset className="mb-5">
+    <fieldset lang={getLang()} className="mb-5">
       <legend className="font-semibold mb-2">{label}</legend>
       <div className="flex gap-2 flex-wrap">
         {[1, 2, 3, 4, 5].map((n) => (

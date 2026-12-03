@@ -21,14 +21,30 @@ export type Action =
 
 export const initialState: State = { phase: 'setup', players: [], rounds: [], scenario: null, entries: {} }
 
+/** Back to the board with no round in progress */
+const toBoard = (s: State): State => ({ ...s, phase: 'board', scenario: null, entries: {} })
+
 export function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case 'START': return { ...initialState, phase: 'board', players: a.players }
-    case 'PICK': return { ...s, phase: 'p1', scenario: a.scenario, entries: {} }
-    case 'SET_ENTRY': return { ...s, entries: { ...s.entries, [a.entry.playerId]: a.entry } }
-    case 'GOTO': return { ...s, phase: a.phase }
-    case 'FINISH_ROUND': return { ...s, phase: 'board', rounds: [...s.rounds, a.record], scenario: null, entries: {} }
-    case 'ABANDON_ROUND': return { ...s, phase: 'board', scenario: null, entries: {} }
-    case 'RESET': return initialState
+    case 'START':
+      return { ...initialState, phase: 'board', players: a.players }
+    case 'PICK':
+      return { ...s, phase: 'p1', scenario: a.scenario, entries: {} }
+    case 'SET_ENTRY':
+      return { ...s, entries: { ...s.entries, [a.entry.playerId]: a.entry } }
+    case 'GOTO':
+      return { ...s, phase: a.phase }
+    case 'FINISH_ROUND':
+      // Idempotent: a double-click or a re-dispatch must not record the round twice
+      if (s.rounds.some((r) => r.id === a.record.id)) return toBoard(s)
+      return { ...toBoard(s), rounds: [...s.rounds, a.record] }
+    case 'ABANDON_ROUND':
+      return toBoard(s)
+    case 'RESET':
+      return initialState
+    default: {
+      const unhandled: never = a
+      return unhandled
+    }
   }
 }

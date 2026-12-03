@@ -88,7 +88,7 @@ export default function EditionSelect({ onChoose }: { onChoose: (e: Edition) => 
     <footer className="flex flex-wrap gap-6 px-6 py-4 text-sm" style={{ background: '#0d0d0d', color: '#fff', paddingBottom: 'calc(64px + env(safe-area-inset-bottom, 0px))' }}>
       <a href="#facilitator" className="underline underline-offset-4">Facilitator guide</a>
       <a href="#pilot" className="underline underline-offset-4">Pilot tools</a>
-      <button type="button" className="underline underline-offset-4" onClick={() => setLang(getLang() === 'en' ? 'sw' : 'en')}>{tr('lang.switch')}</button>
+      <button type="button" lang={getLang()} className="underline underline-offset-4" onClick={() => setLang(getLang() === 'en' ? 'sw' : 'en')}>{tr('lang.switch')}</button>
     </footer>
     </>
   )
