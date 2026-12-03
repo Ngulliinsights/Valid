@@ -26,7 +26,7 @@ async function round(p, tag, pathway, players, instincts, { auditAll = false, au
   if (auditAll) await audit(p, `${tag}-p2-revealed`)
   await click(p, 'make it personal')
   for (let i = 0; i < players; i++) {
-    await checkbox(p, 'Named the feeling', 0); await checkbox(p, 'Named the feeling', 1); await checkbox(p, 'Said it makes sense', 1)
+    await checkbox(p, 'Named the feeling', 0); await checkbox(p, 'Named the feeling', 1); await checkbox(p, 'Said the feeling makes sense', 1)
     await typeIn(p, '#commit', 'Name the feeling first and ask what they need')
     await typeIn(p, '#reflect', 'I wanted to fix it because I was uncomfortable.')
     if (auditAll && i === 0) await audit(p, `${tag}-p3`)

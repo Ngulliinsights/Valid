@@ -63,7 +63,10 @@ export const CEREMONY = [
 ]
 
 // ── Help lines ──────────────────────────────────────────────────────────────
-export const RESOURCES = {
+export interface HelpLine { name: string; detail: string }
+export interface HelpRegion { id: string; label: string; lines: HelpLine[] }
+
+export const RESOURCES: { intro: string; regions: HelpRegion[] } = {
   intro:
     'If someone is in immediate danger, call your local emergency number. These lines offer emotional support, and hours vary.',
   regions: [
@@ -245,19 +248,45 @@ export const SCENARIOS: SocialScenario[] = [
 const BY_ID = new Map(SCENARIOS.map((s) => [s.id, s]))
 export const scenarioById = (id: string) => BY_ID.get(id)
 
-/** Returns a list of problems with the content (empty = healthy). Handy in a unit test. */
+/**
+ * Returns a list of problems with the content (empty = healthy). Handy in a unit test:
+ *   expect(validateContent()).toEqual([])
+ */
 export function validateContent(): string[] {
   const problems: string[] = []
-  const seen = new Set<string>()
+  const ids = new Set<string>()
+  const slots = new Set<string>()
+
   for (const s of SCENARIOS) {
-    if (seen.has(s.id)) problems.push(`duplicate id: ${s.id}`)
-    seen.add(s.id)
-    if (!(s.pathway in PATHWAYS)) problems.push(`${s.id}: unknown pathway`)
-    if (!(s.register in REGISTERS)) problems.push(`${s.id}: unknown register`)
-    if ((s.register === 'wild') !== s.id.startsWith('wild')) problems.push(`${s.id}: wild register and "wild" id prefix must go together`)
+    const fail = (msg: string) => problems.push(`${s.id}: ${msg}`)
+    if (ids.has(s.id)) fail('duplicate id')
+    ids.add(s.id)
+    if (!(s.pathway in PATHWAYS)) fail('unknown pathway')
+    if (!(s.register in REGISTERS)) fail('unknown register')
+
+    const wild = s.register === 'wild'
+    if (wild !== s.id.startsWith('wild')) fail('wild register and "wild" id prefix must go together')
+    if (!wild) {
+      const slot = `${s.pathway}/${s.register}`
+      if (slots.has(slot)) fail(`second card for ${slot}; the board only shows the first`)
+      slots.add(slot)
+    }
+
+    if (!s.text.trim()) fail('empty scenario text')
+    if (s.mistakes.length === 0) fail('no “sounds supportive, but…” lines')
+
     const types = s.responses.map((r) => r.type)
-    if (new Set(types).size !== types.length) problems.push(`${s.id}: repeated response type`)
-    if (!types.includes('validating')) problems.push(`${s.id}: missing validating response`)
+    if (new Set(types).size !== types.length) fail('repeated response type')
+    if (!types.includes('validating')) fail('missing validating response')
+    if (types.length < 3 || types.length > 4) fail('needs 3 or 4 responses (the shuffle layout assumes it)')
+    if (s.responses.some((r) => !r.text.trim() || !r.why.trim())) fail('a response is missing its text or its “why”')
   }
+
+  for (const p of PATHWAY_ORDER) {
+    for (const r of REGISTER_ORDER) {
+      if (!slots.has(`${p}/${r}`)) problems.push(`board gap: no card for ${p}/${r}`)
+    }
+  }
+  if (!SCENARIOS.some((s) => s.register === 'wild')) problems.push('no Wild Card')
   return problems
 }

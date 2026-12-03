@@ -239,4 +239,5 @@ export const CASES: CaseFile[] = [
   },
 ]
 
-export const caseById = (id: string) => CASES.find((c) => c.id === id)
+const CASE_BY_ID = new Map(CASES.map((c) => [c.id, c]))
+export const caseById = (id: string) => CASE_BY_ID.get(id)

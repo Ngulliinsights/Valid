@@ -1,7 +1,8 @@
 /* Red Flags — stark white, black rules, hazard tape, colour floods, rubber stamps.
    The third pole: Professional is dark & hushed, Real Talk is warm paper; this is a poster. */
+/* ── Theme and flag floods ── */
 .rf {
-  --bg: #fff; --fg: #0d0d0d; --btn-bg: #0d0d0d; --btn-fg: #fff; --red: #D61F26; --yel: #FFD21F; --grn: #0F7B3A; --ink: #0d0d0d;
+  --bg: #fff; --fg: #0d0d0d; --btn-bg: #0d0d0d; --btn-fg: #fff; --red: #D61F26; --yel: #FFD21F; --grn: #0F7B3A; --ink: #0d0d0d; --focus: #5B3DF5;
   --sub: rgba(13,13,13,.72);
   min-height: 100vh; background: var(--bg); color: var(--fg); transition: background .35s ease, color .35s ease;
   font-family: 'Space Grotesk Variable', 'Helvetica Neue', Arial, sans-serif; font-size: 17px; line-height: 1.5; color-scheme: light;
@@ -10,11 +11,12 @@
 .rf[data-flag="red"] { --bg: var(--red); --fg: #fff; --btn-bg: #fff; --btn-fg: var(--red); --sub: #fff; }
 .rf[data-flag="yellow"] { --bg: var(--yel); --fg: #0d0d0d; --btn-bg: #0d0d0d; --btn-fg: var(--yel); --sub: rgba(13,13,13,.8); }
 .rf[data-flag="green"] { --bg: var(--grn); --fg: #fff; --btn-bg: #fff; --btn-fg: var(--grn); --sub: rgba(255,255,255,.9); }
-.rf *::selection { background: var(--yel); color: #0d0d0d; }
+/* ── Type, buttons and focus ── */
+.rf *::selection { background: var(--yel); color: var(--ink); }
 .rf-display { font-family: 'Anton', Impact, 'Arial Narrow Bold', sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .96; }
 .rf-label { font-weight: 700; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
 .rf-sub { color: var(--sub); }
-.rf-tape { height: 10px; background: repeating-linear-gradient(-45deg, #0d0d0d 0 12px, var(--yel) 12px 24px); }
+.rf-tape { height: 10px; background: repeating-linear-gradient(-45deg, var(--ink) 0 12px, var(--yel) 12px 24px); }
 .rf-btn { font: 700 14px/1 'Space Grotesk Variable', sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 17px 26px; border: 4px solid var(--fg);
   background: var(--btn-bg); color: var(--btn-fg); cursor: pointer; transition: transform .12s, background .12s, color .12s; }
 .rf-btn:hover:not(:disabled) { transform: translateY(-2px) rotate(-.6deg); }
@@ -22,12 +24,16 @@
 .rf-btn:disabled { opacity: .4; cursor: not-allowed; }
 .rf-btn-ghost { background: transparent; color: var(--fg); }
 .rf-link { background: none; border: 0; padding: 0; font: 700 12px/1 'Space Grotesk Variable', sans-serif; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.rf :focus-visible { outline: 4px solid #5B3DF5; outline-offset: 3px; }
-.rf[data-flag] :focus-visible { outline-color: #0d0d0d; box-shadow: 0 0 0 7px #fff; }
+.rf :focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+.rf[data-flag] :focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 7px #fff; }
 
+/* The Support dialog is always white, so its buttons ignore the flood palette. */
+.rf [role="dialog"] { --fg: var(--ink); --btn-bg: var(--ink); --btn-fg: #fff; }
+
+/* ── Cards and flag buttons ── */
 .rf-scene { position: relative; border: 4px solid var(--ink); border-left-width: 16px; background: #fff; color: var(--ink); padding: 28px 30px 30px; }
 .rf-scene p { margin: 0; font-weight: 600; font-size: clamp(21px, 3.3vw, 33px); line-height: 1.28; letter-spacing: -.01em; }
-.rf-tag { position: absolute; top: -4px; left: -4px; background: var(--ink); color: #fff; padding: 5px 12px; transform: translate(-0px,-100%); }
+.rf-tag { position: absolute; top: -4px; left: -4px; background: var(--ink); color: #fff; padding: 5px 12px; transform: translateY(-100%); }
 
 .rf-flags { display: grid; gap: 14px; grid-template-columns: 1fr; margin-top: 28px; }
 @media (min-width: 760px) { .rf-flags { grid-template-columns: repeat(3, 1fr); } }
@@ -35,11 +41,12 @@
 @media (min-width: 760px) { .rf-flagbtn { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 230px; } }
 .rf-flagbtn:hover { transform: translateY(-4px) rotate(-.8deg); }
 .rf-flagbtn[data-f="red"] { background: var(--red); color: #fff; }
-.rf-flagbtn[data-f="yellow"] { background: var(--yel); color: #0d0d0d; }
+.rf-flagbtn[data-f="yellow"] { background: var(--yel); color: var(--ink); }
 .rf-flagbtn[data-f="green"] { background: var(--grn); color: #fff; }
 .rf-flagbtn .rf-display { font-size: clamp(30px, 4.5vw, 46px); }
 .rf-flagbtn small { display: block; font-weight: 500; font-size: 14px; opacity: .95; line-height: 1.3; margin-top: 4px; }
 
+/* ── Options and countdown ── */
 .rf-opt { display: block; width: 100%; text-align: left; padding: 18px 22px; background: #fff; color: var(--ink); border: 4px solid var(--ink); cursor: pointer; transition: transform .12s, background .12s; }
 .rf-opt:hover { transform: translateX(6px); background: var(--yel); }
 .rf-opt .rf-display { font-size: clamp(26px, 4vw, 38px); }
@@ -47,27 +54,32 @@
 .rf-fuse { height: 12px; border: 3px solid var(--ink); background: #fff; }
 .rf-fuse > span { display: block; height: 100%; background: var(--red); transition: width .1s linear; }
 
+/* ── Reveal animations ── */
 @keyframes rf-slam { 0% { opacity: 0; scale: 2.6; rotate: -14deg; } 55% { opacity: 1; scale: .94; rotate: -5deg; } 100% { opacity: 1; scale: 1; rotate: -5deg; } }
 .rf-stamp { display: inline-block; border: .1em solid currentColor; padding: .06em .22em .02em; font-size: clamp(54px, 13vw, 150px); rotate: -5deg; animation: rf-slam .45s cubic-bezier(.2,.9,.3,1.2) both; }
 @keyframes rf-rise { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
 .rf-rise { animation: rf-rise .4s ease both; }
-@media (prefers-reduced-motion: reduce) { .rf-stamp { animation: none; } .rf-rise { animation: none; } .rf-btn, .rf-flagbtn, .rf-opt, .rf { transition: none; } .rf-btn:hover, .rf-flagbtn:hover, .rf-opt:hover { transform: none; } }
 
+/* ── Panels and Pattern Dex ── */
 .rf-panel { border: 4px solid var(--fg); padding: 22px 24px; background: transparent; }
 .rf-chip { display: inline-block; border: 3px solid var(--ink); padding: 6px 12px; font-weight: 700; font-size: 14px; background: #fff; color: var(--ink); }
 .rf-dex { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 .rf-tile { border: 4px solid var(--ink); background: #fff; color: var(--ink); }
 .rf-tile > header { padding: 8px 14px; border-bottom: 4px solid var(--ink); }
-.rf-tile[data-t="red"] > header { background: var(--red); color: #fff; } .rf-tile[data-t="yellow"] > header { background: var(--yel); } .rf-tile[data-t="green"] > header { background: var(--grn); color: #fff; }
+/* ── Dex tile headers ── */
+.rf-tile[data-t="red"] > header { background: var(--red); color: #fff; }
+.rf-tile[data-t="yellow"] > header { background: var(--yel); }
+.rf-tile[data-t="green"] > header { background: var(--grn); color: #fff; }
 .rf-tile[data-locked="true"] { background: repeating-linear-gradient(-45deg, #f2f2f2 0 10px, #fff 10px 20px); }
-.rf-tile[data-locked="true"] > header { background: #0d0d0d; color: #fff; }
+.rf-tile[data-locked="true"] > header { background: var(--ink); color: #fff; }
 /* Stage headings receive programmatic focus for screen readers; they aren't interactive, so no ring. */
 .rf h1[tabindex="-1"]:focus, .rf h1[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 
+/* ── Case Files ── */
 .rf-mode { display: block; cursor: pointer; border: 4px solid var(--ink); padding: 18px 20px; background: #fff; color: var(--ink); transition: transform .12s, background .12s; }
 .rf-mode:hover { transform: translateY(-2px); }
 .rf-mode[data-on="true"] { background: var(--yel); }
-.rf-mode:focus-within { outline: 4px solid #5B3DF5; outline-offset: 3px; }
+.rf-mode:focus-within { outline: 4px solid var(--focus); outline-offset: 3px; }
 .rf-case { display: block; width: 100%; text-align: left; cursor: pointer; border: 4px solid var(--ink); background: #fff; color: var(--ink); padding: 18px 20px; transition: transform .12s, background .12s; }
 .rf-case:hover { transform: translateY(-3px) rotate(-.5deg); background: var(--yel); }
 .rf-timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; position: relative; margin: 8px 0 28px; }
@@ -76,4 +88,11 @@
 .rf-node .rf-pole { display: inline-block; background: #fff; border: 4px solid var(--ink); padding: 8px 10px 4px; }
 .rf-move { border: 4px solid var(--ink); background: #fff; color: var(--ink); padding: 16px 20px; }
 .rf-move[data-picked="true"] { border-left-width: 16px; }
-@media (prefers-reduced-motion: reduce) { .rf-mode, .rf-case { transition: none; } .rf-mode:hover, .rf-case:hover { transform: none; } }
+
+/* ── Reduced motion (keep last so it wins) ── */
+@media (prefers-reduced-motion: reduce) {
+  .rf-stamp, .rf-rise { animation: none; }
+  .rf, .rf-btn, .rf-flagbtn, .rf-opt, .rf-mode, .rf-case { transition: none; }
+  /* same selectors as the motion rules, so these are specific enough to override them */
+  .rf-btn:hover:not(:disabled), .rf-btn:active:not(:disabled), .rf-flagbtn:hover, .rf-opt:hover, .rf-mode:hover, .rf-case:hover { transform: none; }
+}

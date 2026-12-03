@@ -18,7 +18,6 @@ export interface Pattern {
   note?: string
 }
 
-
 const META: Record<PatternId, { level: EvidenceLevel; source: string; note?: string }> = {
   'love-bombing': { level: 'practice', source: 'Named in UK Crown Prosecution Service coercive-control guidance (2023); little peer-reviewed research', note: 'Enthusiasm isn’t a crime. Genuine adoration, awkwardness and naivety can look similar, so watch how someone handles your limits.' },
   gaslighting: { level: 'practice', source: 'Sweet (2019), The Sociology of Gaslighting; not a clinical diagnosis', note: 'Often over-applied. Disagreeing or misremembering isn’t gaslighting. It’s a sustained pattern of making you distrust your own perception.' },
@@ -77,7 +76,8 @@ const BASE: Array<Omit<Pattern, 'basis' | 'note'>> = [
 
 export const PATTERNS: Pattern[] = BASE.map((p) => ({ ...p, basis: { level: META[p.id].level, source: META[p.id].source }, note: META[p.id].note }))
 
-export const patternById = (id: PatternId) => PATTERNS.find((p) => p.id === id)!
+const PATTERN_BY_ID = new Map(PATTERNS.map((p) => [p.id, p]))
+export const patternById = (id: PatternId) => PATTERN_BY_ID.get(id)!
 
 export interface RFCard {
   id: string
