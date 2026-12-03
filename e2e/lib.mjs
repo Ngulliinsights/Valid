@@ -16,7 +16,17 @@ export const findings = []
 export const errs = []
 
 export async function launch() {
-  return puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: 'shell' })
+  const windowsBrowser = process.env.E2E_BROWSER_PATH || (process.platform === 'win32' && [
+    path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+  ].find(fs.existsSync))
+  const executablePath = windowsBrowser || await chromium.executablePath()
+  return puppeteer.launch({
+    args: windowsBrowser ? ['--no-sandbox', '--disable-setuid-sandbox'] : chromium.args,
+    executablePath,
+    headless: windowsBrowser ? true : 'shell',
+  })
 }
 
 /** @param {{briefed?: boolean}} opts  briefed=false to test the first-visit briefing */

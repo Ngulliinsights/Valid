@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import '@fontsource/anton/400.css'
 import '@fontsource-variable/space-grotesk/wght.css'
@@ -6,39 +6,61 @@ import './redflags.css'
 import { useModal } from '../lib/useModal'
 import type { Flag } from './data'
 
+const FUSE_TICK_MS = 100
+const GREEN = '#0F7B3A'
+
+/** True while the Support dialog is open, so countdowns hold */
+const PausedContext = createContext(false)
+
+const PENNANT_BODY: Record<Flag, ReactNode> = {
+  red: <path d="M12 6 L112 42 L12 78Z" />,
+  yellow: <path d="M12 6 H112 L88 42 L112 78 H12Z" />,
+  green: <rect x="12" y="6" width="100" height="72" />,
+}
+
 /** Pennant shapes — red: pointed, yellow: swallowtail, green: square with a tick. Colour is never the only cue. */
 export function Pennant({ flag, size = 64, color = 'currentColor', stroke }: { flag: Flag; size?: number; color?: string; stroke?: string }) {
-  const body = flag === 'red' ? <path d="M12 6 L112 42 L12 78Z" /> : flag === 'yellow' ? <path d="M12 6 H112 L88 42 L112 78 H12Z" /> : <><rect x="12" y="6" width="100" height="72" /><path d="M42 44 l15 15 l28 -30" fill="none" stroke="#0F7B3A" strokeWidth="9" strokeLinecap="square" /></>
   return (
     <svg width={size} height={size * 0.8} viewBox="0 0 120 96" aria-hidden="true" fill={color} stroke={stroke} strokeWidth={stroke ? 4 : 0} strokeLinejoin="round">
       <rect x="4" y="0" width="8" height="96" />
-      {body}
+      {PENNANT_BODY[flag]}
+      {/* the tick turns white on a green pennant so it stays visible */}
+      {flag === 'green' && <path d="M42 44 l15 15 l28 -30" fill="none" stroke={color === GREEN ? '#fff' : GREEN} strokeWidth="9" strokeLinecap="square" />}
     </svg>
   )
 }
 
 export function Fuse({ seconds, onExpire }: { seconds: number; onExpire: () => void }) {
-  const [left, setLeft] = useState(seconds * 1000)
+  const duration = seconds * 1000
+  const [left, setLeft] = useState(duration)
   const cb = useRef(onExpire)
   useEffect(() => { cb.current = onExpire })
+  const paused = useContext(PausedContext)
+  const remainingRef = useRef(duration)
+  const expired = useRef(false)
   useEffect(() => {
-    const end = Date.now() + seconds * 1000
-    const t = setInterval(() => {
-      const l = Math.max(0, end - Date.now())
-      setLeft(l)
-      if (l === 0) { clearInterval(t); cb.current() }
-    }, 100)
-    return () => clearInterval(t)
-  }, [seconds])
+    if (paused || expired.current) return
+    const end = Date.now() + remainingRef.current
+    const remaining = () => Math.max(0, end - Date.now())
+    const timer = setInterval(() => {
+      const ms = remaining()
+      setLeft(ms)
+      if (ms === 0) { clearInterval(timer); expired.current = true; cb.current() }
+    }, FUSE_TICK_MS)
+    return () => {
+      clearInterval(timer)
+      remainingRef.current = remaining() // keep what is left for when we resume
+    }
+  }, [paused])
   return (
-    <div className="rf-fuse" aria-hidden="true"><span style={{ width: `${(left / (seconds * 1000)) * 100}%` }} /></div>
+    <div className="rf-fuse" aria-hidden="true"><span style={{ width: `${(left / duration) * 100}%` }} /></div>
   )
 }
 
 const SUPPORT = [
   { id: 'ke', label: 'Kenya', lines: [
     { name: 'National GBV helpline 1195', detail: 'Toll-free, 24/7. You can also call on behalf of a friend or family member.' },
-    { name: 'Emergency services', detail: '999' },
+    { name: 'Emergency services', detail: '999 or 112' },
     { name: 'National Child Helpline', detail: '116 · free · 24/7' } ] },
   { id: 'us', label: 'United States', lines: [
     { name: 'National Domestic Violence Hotline', detail: 'Call 1-800-799-7233, or text START to 88788' } ] },
@@ -48,7 +70,7 @@ const SUPPORT = [
 export function SupportPanel({ onClose }: { onClose: () => void }) {
   const [region, setRegion] = useState('ke')
   const box = useModal(onClose)
-  const r = SUPPORT.find((x) => x.id === region)!
+  const selected = SUPPORT.find((x) => x.id === region)!
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="rf-support-title" className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4" style={{ background: 'rgba(13,13,13,.7)' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -62,7 +84,7 @@ export function SupportPanel({ onClose }: { onClose: () => void }) {
               <button key={x.id} type="button" aria-pressed={x.id === region} onClick={() => setRegion(x.id)} className="rf-chip" style={x.id === region ? { background: '#FFD21F' } : undefined}>{x.label}</button>
             ))}
           </div>
-          <ul className="space-y-3 mb-6">{r.lines.map((l) => <li key={l.name}><b className="block">{l.name}</b><span style={{ color: 'rgba(13,13,13,.75)' }}>{l.detail}</span></li>)}</ul>
+          <ul className="space-y-3 mb-6">{selected.lines.map((l) => <li key={l.name}><b className="block">{l.name}</b><span style={{ color: 'rgba(13,13,13,.75)' }}>{l.detail}</span></li>)}</ul>
           <button type="button" className="rf-btn" onClick={onClose}>Close</button>
         </div>
       </div>
@@ -74,6 +96,8 @@ export function Shell({ children, flood, onExit, onDex, rightExtra }: {
   children: ReactNode; flood?: Flag; onExit: () => void; onDex?: () => void; rightExtra?: ReactNode
 }) {
   const [support, setSupport] = useState(false)
+  // Stable identity, so the dialog is not handed a new onClose on every render
+  const closeSupport = useCallback(() => setSupport(false), [])
   return (
     <div className="rf" data-flag={flood}>
       <header className="max-w-[980px] mx-auto px-5 md:px-8 pt-5 pb-4 flex items-center justify-between gap-4 flex-wrap">
@@ -89,8 +113,10 @@ export function Shell({ children, flood, onExit, onDex, rightExtra }: {
         </nav>
       </header>
       <div className="rf-tape" aria-hidden="true" />
-      <main className="max-w-[980px] mx-auto px-5 md:px-8 pt-10 pb-24">{children}</main>
-      {support && <SupportPanel onClose={() => setSupport(false)} />}
+      <PausedContext.Provider value={support}>
+        <main className="max-w-[980px] mx-auto px-5 md:px-8 pt-10 pb-24">{children}</main>
+      </PausedContext.Provider>
+      {support && <SupportPanel onClose={closeSupport} />}
     </div>
   )
 }

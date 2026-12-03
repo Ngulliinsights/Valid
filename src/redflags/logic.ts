@@ -14,12 +14,17 @@ export interface Result {
 }
 
 const ORDER: Flag[] = ['red', 'yellow', 'green']
-export const MAX_PER_CARD = 3
+/** Points for an exact flag, and for naming the pattern */
+const FLAG_MAX = 2
+const NAME_POINTS = 1
+export const MAX_PER_CARD = FLAG_MAX + NAME_POINTS
+const MOVE_MAX = 3
+const CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]))
 
 /** Exact flag = 2, one step away (red↔yellow, yellow↔green) = 1, opposite or no answer = 0. Naming = +1. */
 export function scoreCard(actual: Flag, picked: Flag | null, named: boolean): { flagPts: number; namePts: number; total: number } {
-  const flagPts = picked === null ? 0 : Math.max(0, 2 - Math.abs(ORDER.indexOf(actual) - ORDER.indexOf(picked)))
-  const namePts = named ? 1 : 0
+  const flagPts = picked === null ? 0 : Math.max(0, FLAG_MAX - Math.abs(ORDER.indexOf(actual) - ORDER.indexOf(picked)))
+  const namePts = named ? NAME_POINTS : 0
   return { flagPts, namePts, total: flagPts + namePts }
 }
 
@@ -40,13 +45,21 @@ export function dealCards(n: number, seen: readonly string[], rng: () => number 
   const want = Math.min(n, CARDS.length)
   const red = Math.round(want * 0.4), yellow = Math.round(want * 0.28)
   const quota: Record<Flag, number> = { red, yellow, green: want - red - yellow }
+  const seenIds = new Set(seen)
+  const missedIds = new Set(missed)
   const used = new Set<string>()
   const pick = (pool: RFCard[], k: number) => {
     // spaced review: unseen first, then cards you missed, then everything else
-    const fresh = shuffle(pool.filter((c) => !seen.includes(c.id) && !used.has(c.id)), rng)
-    const weak = shuffle(pool.filter((c) => seen.includes(c.id) && missed.includes(c.id) && !used.has(c.id)), rng)
-    const rest = shuffle(pool.filter((c) => seen.includes(c.id) && !missed.includes(c.id) && !used.has(c.id)), rng)
-    for (const c of [...fresh, ...weak, ...rest].slice(0, k)) used.add(c.id)
+    const fresh: RFCard[] = [], weak: RFCard[] = [], rest: RFCard[] = []
+    for (const c of pool) {
+      if (used.has(c.id)) continue
+      if (!seenIds.has(c.id)) fresh.push(c)
+      else if (missedIds.has(c.id)) weak.push(c)
+      else rest.push(c)
+    }
+    // shuffle order matters: it fixes the sequence of rng calls
+    const ranked = [...shuffle(fresh, rng), ...shuffle(weak, rng), ...shuffle(rest, rng)]
+    for (const c of ranked.slice(0, k)) used.add(c.id)
   }
   for (const f of ORDER) pick(CARDS.filter((c) => c.flag === f), quota[f])
   if (used.size < want) pick(CARDS, want - used.size)
@@ -91,10 +104,10 @@ export function applyGame(s: Store, results: readonly Result[]): Store {
   const missed = new Set(s.missed)
   for (const r of results) {
     seen.add(r.cardId)
-    if (r.flagPts < 2) missed.add(r.cardId)
+    if (r.flagPts < FLAG_MAX) missed.add(r.cardId)
     else if (r.named) missed.delete(r.cardId)
     if (r.named) {
-      const pid = CARDS.find((c) => c.id === r.cardId)!.pattern
+      const pid = CARD_BY_ID.get(r.cardId)!.pattern
       named[pid] = (named[pid] ?? 0) + 1
     }
   }
@@ -107,13 +120,16 @@ export function applyGame(s: Store, results: readonly Result[]): Store {
 export const CASE_READING_MAX = 6
 export interface CaseScore { reading: number; readingMax: number; move: number; moveMax: number; total: number; max: number; rating: MoveRating | null }
 
+/** Highest total a case can score */
+export const caseMaxScore = (c: CaseFile) => c.beats.length * FLAG_MAX + MOVE_MAX
+
 /** Reading: each beat scored like a quick flag (0–2). Move: strong 3 · workable 2 · risky 1 · backfires 0. */
 export function scoreCase(c: CaseFile, picks: ReadonlyArray<Flag | null>, moveId: string | null): CaseScore {
   const reading = c.beats.reduce((n, b, i) => n + scoreCard(b.flag, picks[i] ?? null, false).flagPts, 0)
   const mv = c.moves.find((m) => m.id === moveId)
   const move = mv ? MOVE_POINTS[mv.rating] : 0
-  const readingMax = c.beats.length * 2
-  return { reading, readingMax, move, moveMax: 3, total: reading + move, max: readingMax + 3, rating: mv?.rating ?? null }
+  const readingMax = c.beats.length * FLAG_MAX
+  return { reading, readingMax, move, moveMax: MOVE_MAX, total: reading + move, max: caseMaxScore(c), rating: mv?.rating ?? null }
 }
 
 /** Pure: keep the best total per case. */

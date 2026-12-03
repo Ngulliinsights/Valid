@@ -154,7 +154,7 @@ describe('Social edition end to end', () => {
       if (i < 3) expect(screen.queryByText(/milestone reached/i)).toBeNull()
     }
     expect(screen.getByText(/connection milestone reached/i)).toBeTruthy()
-    expect(screen.getByLabelText(/^8 connection coins/i)).toBeTruthy() // 4 rounds × (1 table + 1 awarded)
+    expect(screen.getByText(/^8\s+Connection Coins$/i)).toBeTruthy() // 4 rounds × (1 table + 1 awarded)
     await user.click(screen.getByRole('button', { name: /open the milestone/i }))
     expect(screen.getByText(/top dog/i)).toBeTruthy()
   }, 30000)

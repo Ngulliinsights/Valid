@@ -3,7 +3,7 @@ import { CARDS, FLAG_LABEL, PATTERNS, SETTING_LABEL, VALID_LINK, patternById } f
 import { CASES, MOVE_LABEL } from './cases'
 import type { CaseFile } from './cases'
 import type { Flag, PatternId, RFCard } from './data'
-import { MAX_PER_CARD, scoreCase, standings, winnerIds } from './logic'
+import { caseMaxScore, MAX_PER_CARD, scoreCase, standings, winnerIds } from './logic'
 import type { CaseScore, Player, Result, Store } from './logic'
 import { Fuse, Pennant, Stage } from './ui'
 import PilotFeedback from '../pilot/PilotFeedback'
@@ -11,26 +11,69 @@ import PilotFeedback from '../pilot/PilotFeedback'
 export const FLAG_SECONDS = 12
 export const NAME_SECONDS = 8
 
+const MAX_PLAYERS = 6
+const MAX_NAME_LENGTH = 20
+const FLAGS: readonly Flag[] = ['red', 'yellow', 'green']
+
+const HOW_TO_PLAY = [
+  ['1', 'Read it', 'A text, a dinner, a meeting. Twelve seconds.'],
+  ['2', 'Flag it', 'Red, yellow, or green. Green counts too.'],
+  ['3', 'Name it', 'Gaslighting? Guilt-trip? Real repair?'],
+] as const
+
+const MODES = [
+  ['quick', 'Quick Flags', 'Fast and funny. Read, flag, name. Solo or 2–6 players, timed or not.'],
+  ['cases', 'Case Files', 'Slower and strategic. Follow a story as it unfolds, read the pattern, then choose your move.'],
+] as const
+
+type Mode = (typeof MODES)[number][0]
+
+// ── Shared pieces ───────────────────────────────────────────────────────────
+function Scene({ setting, text }: { setting: RFCard['setting']; text: string }) {
+  return (
+    <div className="rf-scene mt-8">
+      <span className="rf-tag rf-label">{SETTING_LABEL[setting]}</span>
+      <p>{text}</p>
+    </div>
+  )
+}
+
+function FlagButtons({ onPick }: { onPick: (f: Flag) => void }) {
+  return (
+    <div className="rf-flags">
+      {FLAGS.map((f) => (
+        <button key={f} type="button" className="rf-flagbtn" data-f={f} aria-label={`${FLAG_LABEL[f].word}. ${FLAG_LABEL[f].sub}`} onClick={() => onPick(f)}>
+          <Pennant flag={f} size={68} />
+          <span><span className="rf-display block">{FLAG_LABEL[f].word}</span><small>{FLAG_LABEL[f].sub}</small></span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 // ── Setup ───────────────────────────────────────────────────────────────────
 export function Setup({ store, onStart, onCases, onSources }: { store: Store; onStart: (p: Player[], timer: boolean) => void; onCases: () => void; onSources: () => void }) {
-  const [mode, setMode] = useState<'quick' | 'cases'>('quick')
+  const [mode, setMode] = useState<Mode>('quick')
   const [names, setNames] = useState<string[]>([''])
   const [timer, setTimer] = useState(true)
-  const set = (i: number, v: string) => setNames((n) => n.map((x, k) => (k === i ? v.slice(0, 20) : x)))
+  const setName = (i: number, v: string) => setNames((list) => list.map((x, k) => (k === i ? v.slice(0, MAX_NAME_LENGTH) : x)))
+  const addPlayer = () => setNames((list) => [...list, ''])
+  const removePlayer = (i: number) => setNames((list) => list.filter((_, k) => k !== i))
+  const deal = () => onStart(names.map((n, i) => ({ id: `p${i}`, name: n.trim() || `Player ${i + 1}` })), timer)
   return (
     <div>
       <p className="rf-label mb-4" style={{ color: '#D61F26' }}>A VALID game · the on-ramp</p>
       <Stage title="Spot it. Flag it. Name it." className="text-[clamp(52px,11vw,132px)] mb-8" />
       <p className="text-xl max-w-xl mb-10 rf-sub">Read a moment from a relationship. Call it red, yellow or green. Then name the pattern. Fast, funny, and a little humbling.</p>
       <ol className="grid sm:grid-cols-3 gap-4 mb-12">
-        {[['1', 'Read it', 'A text, a dinner, a meeting. Twelve seconds.'], ['2', 'Flag it', 'Red, yellow, or green. Green counts too.'], ['3', 'Name it', 'Gaslighting? Guilt-trip? Real repair?']].map(([n, t, d]) => (
+        {HOW_TO_PLAY.map(([n, t, d]) => (
           <li key={n} className="rf-panel"><span className="rf-display text-5xl block" style={{ color: '#D61F26' }}>{n}</span><b className="block text-xl">{t}</b><span className="rf-sub">{d}</span></li>
         ))}
       </ol>
       <fieldset className="mb-6">
         <legend className="rf-display text-3xl mb-3">How do you want to play?</legend>
         <div className="grid sm:grid-cols-2 gap-4">
-          {([['quick', 'Quick Flags', 'Fast and funny. Read, flag, name. Solo or 2–6 players, timed or not.'], ['cases', 'Case Files', 'Slower and strategic. Follow a story as it unfolds, read the pattern, then choose your move.']] as const).map(([id, t, d]) => (
+          {MODES.map(([id, t, d]) => (
             <label key={id} className="rf-mode" data-on={mode === id}>
               <input type="radio" name="rf-mode" className="sr-only" checked={mode === id} onChange={() => setMode(id)} />
               <span className="rf-display text-3xl block">{t}</span>
@@ -47,13 +90,13 @@ export function Setup({ store, onStart, onCases, onSources }: { store: Store; on
           {names.map((n, i) => (
             <li key={i} className="flex gap-3">
               <label className="sr-only" htmlFor={`rf-name-${i}`}>Player {i + 1} name</label>
-              <input id={`rf-name-${i}`} value={n} onChange={(e) => set(i, e.target.value)} placeholder={`Player ${i + 1}`}
+              <input id={`rf-name-${i}`} value={n} onChange={(e) => setName(i, e.target.value)} placeholder={`Player ${i + 1}`}
                 className="flex-1 px-4 py-3 text-lg bg-white" style={{ border: '4px solid #0d0d0d', color: '#0d0d0d' }} />
-              {names.length > 1 && <button type="button" aria-label={`Remove player ${i + 1}`} className="rf-link" onClick={() => setNames((x) => x.filter((_, k) => k !== i))}>Remove</button>}
+              {names.length > 1 && <button type="button" aria-label={`Remove player ${i + 1}`} className="rf-link" onClick={() => removePlayer(i)}>Remove</button>}
             </li>
           ))}
         </ul>
-        {names.length < 6 && <button type="button" className="rf-link" onClick={() => setNames((x) => [...x, ''])}>+ Add a player</button>}
+        {names.length < MAX_PLAYERS && <button type="button" className="rf-link" onClick={addPlayer}>+ Add a player</button>}
         <label className="flex items-center gap-3 mt-6 cursor-pointer">
           <input type="checkbox" checked={!timer} onChange={(e) => setTimer(!e.target.checked)} style={{ width: 22, height: 22, accentColor: '#0d0d0d' }} />
           <span><b>No timer</b> <span className="rf-sub">— take all the time you want</span></span>
@@ -61,7 +104,7 @@ export function Setup({ store, onStart, onCases, onSources }: { store: Store; on
       </div>
       )}
       {mode === 'quick'
-        ? <button type="button" className="rf-btn" onClick={() => onStart(names.map((n, i) => ({ id: `p${i}`, name: n.trim() || `Player ${i + 1}` })), timer)}>Deal the flags →</button>
+        ? <button type="button" className="rf-btn" onClick={deal}>Deal the flags →</button>
         : <button type="button" className="rf-btn" onClick={onCases}>Choose a case →</button>}
       <p className="mt-6"><button type="button" className="rf-link" onClick={onSources}>Evidence &amp; limits: how this game was built</button></p>
       <p className="mt-6 max-w-lg rf-sub"><b>A flag is a reason to look closer, not a verdict on a person.</b>{store.games > 0 && ` You’ve played ${store.games} game${store.games > 1 ? 's' : ''} on this device.`}</p>
@@ -80,15 +123,6 @@ export function Handoff({ player, n, total, onGo }: { player: Player; n: number;
   )
 }
 
-function Scene({ card }: { card: RFCard }) {
-  return (
-    <div className="rf-scene mt-8">
-      <span className="rf-tag rf-label">{SETTING_LABEL[card.setting]}</span>
-      <p>{card.text}</p>
-    </div>
-  )
-}
-
 // ── Flag it ─────────────────────────────────────────────────────────────────
 export function FlagStage({ card, player, n, total, timer, showName, onPick }: {
   card: RFCard; player: Player; n: number; total: number; timer: boolean; showName: boolean; onPick: (f: Flag | null) => void
@@ -98,15 +132,8 @@ export function FlagStage({ card, player, n, total, timer, showName, onPick }: {
       <div className="flex justify-between gap-4 rf-label mb-3"><span>{showName ? `${player.name} · ` : ''}Card {n} of {total}</span><span>Step 1 of 2</span></div>
       {timer && <Fuse key={card.id + 'f'} seconds={FLAG_SECONDS} onExpire={() => onPick(null)} />}
       <Stage title="Flag it." className="text-[clamp(44px,8vw,88px)] mt-6" />
-      <Scene card={card} />
-      <div className="rf-flags">
-        {(['red', 'yellow', 'green'] as Flag[]).map((f) => (
-          <button key={f} type="button" className="rf-flagbtn" data-f={f} aria-label={`${FLAG_LABEL[f].word}. ${FLAG_LABEL[f].sub}`} onClick={() => onPick(f)}>
-            <Pennant flag={f} size={68} />
-            <span><span className="rf-display block">{FLAG_LABEL[f].word}</span><small>{FLAG_LABEL[f].sub}</small></span>
-          </button>
-        ))}
-      </div>
+      <Scene setting={card.setting} text={card.text} />
+      <FlagButtons onPick={onPick} />
     </div>
   )
 }
@@ -162,13 +189,21 @@ export function Reveal({ card, result, chosen, last, onNext }: {
 }
 
 // ── Results ─────────────────────────────────────────────────────────────────
+const PATTERN_BY_CARD = new Map(CARDS.map((c) => [c.id, c.pattern]))
+
+const soloMessage = (accuracy: number) => {
+  if (accuracy >= 80) return 'Eagle eye. Not much gets past you.'
+  if (accuracy >= 50) return 'Getting warm. The patterns are starting to show.'
+  return 'Plenty to notice, and that’s the point. Play again and watch the names stick.'
+}
+
 export function Results({ players, results, onAgain, onDex, onNext }: {
   players: Player[]; results: Result[]; onAgain: () => void; onDex: () => void; onNext: () => void
 }) {
   const st = standings(players, results)
   const win = winnerIds(st)
   const solo = players.length === 1
-  const learned = [...new Set(results.filter((r) => r.named).map((r) => CARDS.find((c) => c.id === r.cardId)!.pattern))]
+  const learned = [...new Set(results.filter((r) => r.named).map((r) => PATTERN_BY_CARD.get(r.cardId)!))]
   const acc = st[0]?.accuracy ?? 0
   return (
     <div>
@@ -185,7 +220,7 @@ export function Results({ players, results, onAgain, onDex, onNext }: {
           </li>
         ))}
       </ul>
-      {solo && <p className="text-xl font-semibold mb-8 max-w-xl">{acc >= 80 ? 'Eagle eye. Not much gets past you.' : acc >= 50 ? 'Getting warm. The patterns are starting to show.' : 'Plenty to notice, and that’s the point. Play again and watch the names stick.'}</p>}
+      {solo && <p className="text-xl font-semibold mb-8 max-w-xl">{soloMessage(acc)}</p>}
       {learned.length > 0 && (
         <div className="mb-10">
           <h2 className="rf-display text-3xl mb-3">Patterns you named</h2>
@@ -209,6 +244,7 @@ export function Results({ players, results, onAgain, onDex, onNext }: {
 
 // ── Pattern Dex ─────────────────────────────────────────────────────────────
 const LEVEL_LABEL = { research: 'Research-based', practice: 'Practice term', popular: 'Popular term' } as const
+const TONE_LABEL: Record<string, string> = { green: 'Green pattern', yellow: 'Yellow pattern', red: 'Red pattern' }
 
 export function Dex({ store, onBack, onSources }: { store: Store; onBack: () => void; onSources: () => void }) {
   const got = PATTERNS.filter((p) => (store.named[p.id] ?? 0) > 0).length
@@ -222,7 +258,7 @@ export function Dex({ store, onBack, onSources }: { store: Store; onBack: () => 
           const n = store.named[p.id] ?? 0
           return (
             <article key={p.id} className="rf-tile" data-t={p.tone} data-locked={n === 0}>
-              <header className="rf-label">{n === 0 ? 'Locked' : p.tone === 'green' ? 'Green pattern' : p.tone === 'yellow' ? 'Yellow pattern' : 'Red pattern'}</header>
+              <header className="rf-label">{n === 0 ? 'Locked' : TONE_LABEL[p.tone]}</header>
               <div className="p-4">
                 <b className="rf-display text-3xl block mb-1">{n === 0 ? '? ? ?' : p.name}</b>
                 <p className="text-[15px]" style={{ color: 'rgba(13,13,13,.75)' }}>{n === 0 ? 'Name it correctly in a game to unlock.' : p.def}</p>
@@ -250,8 +286,15 @@ export function Dex({ store, onBack, onSources }: { store: Store; onBack: () => 
 // ═══ Case Files ═════════════════════════════════════════════════════════════
 const FLAG_HEX: Record<Flag, string> = { red: '#D61F26', yellow: '#FFD21F', green: '#0F7B3A' }
 
+const MOVE_ORDER = ['strong', 'workable', 'risky', 'backfires']
+
 export function CaseList({ store, onPick, onBack }: { store: Store; onPick: (id: string) => void; onBack: () => void }) {
   const done = CASES.filter((c) => store.cases[c.id] !== undefined).length
+  const surprise = () => {
+    const fresh = CASES.filter((c) => store.cases[c.id] === undefined)
+    const pool = fresh.length ? fresh : CASES
+    onPick(pool[Math.floor(Math.random() * pool.length)].id)
+  }
   return (
     <div>
       <p className="rf-label mb-3 rf-sub">{done} of {CASES.length} opened</p>
@@ -265,14 +308,14 @@ export function CaseList({ store, onPick, onBack }: { store: Store; onPick: (id:
               <button type="button" className="rf-case" onClick={() => onPick(c.id)}>
                 <span className="rf-label block mb-1" style={{ color: '#D61F26' }}>Case {String(i + 1).padStart(2, '0')} · {SETTING_LABEL[c.setting]}</span>
                 <span className="rf-display text-3xl block">{c.title}</span>
-                <span className="block mt-1 text-[15px]" style={{ color: 'rgba(13,13,13,.75)' }}>{best === undefined ? 'New' : `Best: ${best} / 9`}</span>
+                <span className="block mt-1 text-[15px]" style={{ color: 'rgba(13,13,13,.75)' }}>{best === undefined ? 'New' : `Best: ${best} / ${caseMaxScore(c)}`}</span>
               </button>
             </li>
           )
         })}
       </ul>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="rf-btn" onClick={() => { const fresh = CASES.filter((c) => store.cases[c.id] === undefined); const pool = fresh.length ? fresh : CASES; onPick(pool[Math.floor(Math.random() * pool.length)].id) }}>Surprise me</button>
+        <button type="button" className="rf-btn" onClick={surprise}>Surprise me</button>
         <button type="button" className="rf-btn rf-btn-ghost" onClick={onBack}>Back</button>
       </div>
     </div>
@@ -297,16 +340,9 @@ export function BeatFlag({ c, i, onPick }: { c: CaseFile; i: number; onPick: (f:
     <div>
       <div className="flex justify-between gap-4 rf-label mb-3"><span>{c.title}</span><span>Moment {i + 1} of {c.beats.length}</span></div>
       <Stage title={b.when} className="text-[clamp(44px,8vw,88px)] mt-4" />
-      <div className="rf-scene mt-8"><span className="rf-tag rf-label">{SETTING_LABEL[c.setting]}</span><p>{b.text}</p></div>
+      <Scene setting={c.setting} text={b.text} />
       <p className="mt-6 text-lg font-semibold">What’s your call on this moment?</p>
-      <div className="rf-flags">
-        {(['red', 'yellow', 'green'] as Flag[]).map((f) => (
-          <button key={f} type="button" className="rf-flagbtn" data-f={f} aria-label={`${FLAG_LABEL[f].word}. ${FLAG_LABEL[f].sub}`} onClick={() => onPick(f)}>
-            <Pennant flag={f} size={68} />
-            <span><span className="rf-display block">{FLAG_LABEL[f].word}</span><small>{FLAG_LABEL[f].sub}</small></span>
-          </button>
-        ))}
-      </div>
+      <FlagButtons onPick={onPick} />
     </div>
   )
 }
@@ -368,8 +404,7 @@ export function MoveReveal({ c, moveId, picks, best, onList, onAgain }: {
 }) {
   const sc: CaseScore = scoreCase(c, picks, moveId)
   const chosen = c.moves.find((m) => m.id === moveId)!
-  const order = ['strong', 'workable', 'risky', 'backfires']
-  const sorted = [...c.moves].sort((a, b) => order.indexOf(a.rating) - order.indexOf(b.rating))
+  const sorted = [...c.moves].sort((a, b) => MOVE_ORDER.indexOf(a.rating) - MOVE_ORDER.indexOf(b.rating))
   return (
     <div>
       <div className="mb-6"><Stage title={MOVE_LABEL[chosen.rating]} className="rf-stamp" /></div>
